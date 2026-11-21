@@ -90,6 +90,9 @@ export interface JournalSettings {
   publisherName: string;
   contactEmail: string;
   allowOpenSubmissions: boolean;
+  defaultRoundDurationDays?: number;
+  blindMode?: "double_blind";
+  requiredReviewsPerRound?: number;
 }
 
 export interface ExtractionResult {
@@ -195,6 +198,8 @@ export interface User {
   affiliation?: string;
   orcid?: string;
   notificationPreferences?: NotificationPreferences;
+  status?: "active" | "deactivated";
+  lastActiveAt?: string;
 }
 
 export interface Notification {
@@ -259,4 +264,122 @@ export interface AuthorFeedbackView {
   status: SubmissionStatus;
   decisionNote?: string;
   reviews: AnonymousReviewFeedbackItem[];
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   EDITOR-PORTAL TYPES
+   Full author-visible views (editors can see everything)
+────────────────────────────────────────────────────────────────────────────── */
+
+export interface EditorSubmissionView extends Submission {
+  assignmentCount: number;
+  completedReviewCount: number;
+  pendingReviewCount: number;
+  daysInCurrentStatus: number;
+  isOverdue: boolean;
+}
+
+export interface EditorDashboardStats {
+  totalSubmissions: number;
+  awaitingBlindCopy: number;
+  readyToStartReview: number;
+  inReview: number;
+  awaitingDecision: number;
+  accepted: number;
+  revisionsRequested: number;
+  medianDaysToDecision: number;
+  byStatus: Record<SubmissionStatus, number>;
+}
+
+export interface NeedsAttentionItem {
+  submissionId: string;
+  title: MultilingualText;
+  status: SubmissionStatus;
+  daysWaiting: number;
+  reason: string;
+  urgency: "high" | "medium" | "low";
+}
+
+export interface ActivityEvent {
+  id: string;
+  at: string;
+  submissionId?: string;
+  submissionTitle?: MultilingualText;
+  event: string;
+  actor?: string;
+  meta?: string;
+}
+
+export interface EditorNote {
+  id: string;
+  submissionId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ReviewerCandidate extends User {
+  activeAssignments: number;
+  completedReviews: number;
+  hasConflict: boolean;
+  conflictReason?: string;
+}
+
+export interface EditorReviewView extends Review {
+  reviewerName: string;
+  reviewerAffiliation?: string;
+  assignmentStatus: AssignmentStatus;
+  dueAt: string;
+  round: number;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   ADMIN-PORTAL TYPES
+────────────────────────────────────────────────────────────────────────────── */
+
+export interface AdminStats {
+  totalUsers: number;
+  totalSubmissions: number;
+  totalArticles: number;
+  totalIssues: number;
+  usersThisMonth: number;
+  submissionsThisMonth: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  target?: string;
+  targetId?: string;
+  details?: string;
+}
+
+export interface UserActivity {
+  userId: string;
+  submissions: number;
+  reviews: number;
+  lastSeen?: string;
+}
+
+export interface EmailTemplate {
+  id: string;
+  key: string;
+  subject: string;
+  body: string;
+  mergeFields: string[];
+}
+
+export type ChecklistItemStatus = "ok" | "warning" | "error";
+
+export interface ChecklistItem {
+  id: string;
+  label: string;
+  status: ChecklistItemStatus;
+  fixHref?: string;
+  detail?: string;
 }

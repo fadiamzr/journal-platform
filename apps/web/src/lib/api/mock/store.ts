@@ -1,5 +1,8 @@
 import type {
   Article,
+  AuditEntry,
+  EditorNote,
+  EmailTemplate,
   ExtractionResult,
   Issue,
   JournalSettings,
@@ -14,11 +17,16 @@ import { ApiError } from "@/lib/api/client";
 import {
   SEED_ARTICLES,
   SEED_ASSIGNMENTS,
+  SEED_AUDIT_LOG,
+  SEED_EDITOR_NOTES,
+  SEED_EMAIL_TEMPLATES,
   SEED_ISSUES,
+  SEED_ISSUES_EDITOR_EXTRAS,
   SEED_NOTIFICATIONS,
   SEED_REVIEWS,
   SEED_SETTINGS,
   SEED_SUBMISSIONS,
+  SEED_SUBMISSIONS_EDITOR_EXTRAS,
   SEED_USERS,
 } from "./seed";
 
@@ -34,20 +42,30 @@ export interface MockStoreData {
   notifications: Notification[];
   settings: JournalSettings;
   extractions: Record<string, ExtractionResult>;
+  auditLog: AuditEntry[];
+  editorNotes: EditorNote[];
+  emailTemplates: EmailTemplate[];
   currentUserId: string | null;
 }
 
 function getDefaultStore(): MockStoreData {
   return {
     users: JSON.parse(JSON.stringify(SEED_USERS)),
-    issues: JSON.parse(JSON.stringify(SEED_ISSUES)),
+    issues: JSON.parse(
+      JSON.stringify([...SEED_ISSUES, ...SEED_ISSUES_EDITOR_EXTRAS])
+    ),
     articles: JSON.parse(JSON.stringify(SEED_ARTICLES)),
-    submissions: JSON.parse(JSON.stringify(SEED_SUBMISSIONS)),
+    submissions: JSON.parse(
+      JSON.stringify([...SEED_SUBMISSIONS, ...SEED_SUBMISSIONS_EDITOR_EXTRAS])
+    ),
     assignments: JSON.parse(JSON.stringify(SEED_ASSIGNMENTS)),
     reviews: JSON.parse(JSON.stringify(SEED_REVIEWS)),
     notifications: JSON.parse(JSON.stringify(SEED_NOTIFICATIONS)),
     settings: JSON.parse(JSON.stringify(SEED_SETTINGS)),
     extractions: {},
+    auditLog: JSON.parse(JSON.stringify(SEED_AUDIT_LOG)),
+    editorNotes: JSON.parse(JSON.stringify(SEED_EDITOR_NOTES)),
+    emailTemplates: JSON.parse(JSON.stringify(SEED_EMAIL_TEMPLATES)),
     currentUserId: "usr-author-01", // Default preview persona is Author
   };
 }
@@ -108,7 +126,7 @@ export async function simulateLatency(min: number = 200, max: number = 600): Pro
 export function validateStatusTransition(
   submission: Submission,
   nextStatus: SubmissionStatus,
-  options?: { responseToReviewers?: string }
+  options?: { responseToReviewers?: string; issueId?: string }
 ): void {
   const current = submission.status;
 
@@ -186,9 +204,17 @@ export function validateStatusTransition(
       break;
 
     case "accepted":
-      if (nextStatus !== "published") {
+      if (nextStatus === "published") {
+        if (!options?.issueId) {
+          throw new ApiError(
+            "Invalid transition: accepted submissions can only be published through issue publication.",
+            422,
+            "INVALID_TRANSITION"
+          );
+        }
+      } else if (nextStatus !== "rejected") {
         throw new ApiError(
-          `Invalid transition from accepted to ${nextStatus}. Accepted submissions can only be published.`,
+          `Invalid transition from accepted to ${nextStatus}. Accepted submissions can only be published or rejected.`,
           422,
           "INVALID_TRANSITION"
         );
@@ -210,4 +236,27 @@ export function validateStatusTransition(
         "INVALID_STATUS"
       );
   }
+}
+
+export function recordAuditEntry(
+  store: MockStoreData,
+  actor: User,
+  action: string,
+  target?: string,
+  targetId?: string,
+  details?: string
+): AuditEntry {
+  const entry: AuditEntry = {
+    id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    at: new Date().toISOString(),
+    actorId: actor.id,
+    actorName: actor.fullName,
+    action,
+    target,
+    targetId,
+    details,
+  };
+  if (!store.auditLog) store.auditLog = [];
+  store.auditLog.unshift(entry);
+  return entry;
 }

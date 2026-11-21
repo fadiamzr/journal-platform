@@ -1,5 +1,8 @@
 import type {
   Article,
+  AuditEntry,
+  EditorNote,
+  EmailTemplate,
   Issue,
   JournalSettings,
   Notification,
@@ -1138,4 +1141,315 @@ export const SEED_SETTINGS: JournalSettings = {
   publisherName: "University Scholarly Press",
   contactEmail: "editorial@journal.university.example",
   allowOpenSubmissions: true,
+  defaultRoundDurationDays: 21,
+  blindMode: "double_blind",
+  requiredReviewsPerRound: 2,
 };
+
+// ── Additional submissions for editor pipeline coverage ───────────────────
+// These sit alongside SEED_SUBMISSIONS; they are merged in getDefaultStore.
+// Status spread: submitted (unverified), submitted (verified+blind), accepted (for issue builder)
+
+export const SEED_SUBMISSIONS_EDITOR_EXTRAS: Submission[] = [
+  // Submitted but blind copy NOT yet verified — needs editor attention
+  {
+    id: "sub-editor-unverified-01",
+    authorId: "usr-rev-01", // A different author (reviewer in author role for variety)
+    status: "submitted",
+    manuscriptLanguage: "fr",
+    currentRound: 1,
+    createdAt: "2026-10-30T08:00:00Z",
+    submittedAt: "2026-11-01T10:00:00Z",
+    extractionStatus: "succeeded",
+    title: {
+      en: "Colonial Cartography and Indigenous Land Claims in Northwest Africa",
+      fr: "Cartographie coloniale et revendications foncières autochtones en Afrique du Nord-Ouest",
+      ar: "الخرائط الاستعمارية والمطالبات بالأراضي الأصلية في شمال غرب أفريقيا",
+    },
+    abstract: {
+      en: "An analysis of French triangulation surveys conducted between 1870 and 1900 in the pre-Saharan borderlands.",
+      fr: "Une analyse des levés trigonométriques français menés entre 1870 et 1900 dans les marches présahariennes.",
+    },
+    keywords: { en: ["cartography", "colonialism", "land rights", "Northwest Africa"] },
+    authors: [
+      {
+        fullName: "Arthur Pendelton",
+        affiliations: ["Oxford University"],
+        email: "reviewer@journal.example",
+        isCorresponding: true,
+      },
+    ],
+    versions: [
+      {
+        round: 1,
+        hasManuscript: true,
+        hasBlindCopy: true,
+        blindCopyVerified: false,
+        sizeBytes: 490000,
+      },
+    ],
+  },
+
+  // Accepted but NOT yet assigned to any issue — available for issue builder
+  {
+    id: "sub-editor-accepted-02",
+    authorId: "usr-rev-02",
+    status: "accepted",
+    manuscriptLanguage: "ar",
+    currentRound: 1,
+    createdAt: "2026-09-01T08:00:00Z",
+    submittedAt: "2026-09-05T10:00:00Z",
+    decidedAt: "2026-10-20T14:00:00Z",
+    decisionNote: "Excellent contribution. Accepted without further revisions.",
+    extractionStatus: "succeeded",
+    title: {
+      en: "Sufi Lodges and Urban Economies in Eighteenth-Century Fez",
+      fr: "Zaouïas et économies urbaines dans la Fès du XVIIIe siècle",
+      ar: "الزوايا الصوفية والاقتصادات الحضرية في فاس خلال القرن الثامن عشر",
+    },
+    abstract: {
+      en: "Drawing on Sharifian treasury records, this study reconstructs the economic roles played by Sufi lodges in Fez's pre-colonial urban fabric.",
+      fr: "À partir des registres du Makhzen, cette étude retrace les fonctions économiques des zaouïas dans le tissu urbain pré-colonial de Fès.",
+      ar: "انطلاقاً من سجلات خزينة المخزن الشريفي، تعيد هذه الدراسة بناء الأدوار الاقتصادية التي اضطلعت بها الزوايا الصوفية في النسيج الحضري لفاس ما قبل الاستعمار.",
+    },
+    keywords: {
+      en: ["Sufism", "urban economy", "Fez", "Makhzen"],
+      fr: ["soufisme", "économie urbaine", "Fès", "Makhzen"],
+      ar: ["التصوف", "الاقتصاد الحضري", "فاس", "المخزن"],
+    },
+    authors: [
+      {
+        fullName: "Nadia Chraïbi",
+        affiliations: ["Centre de Sociologie Urbaine, CNRS Lyon"],
+        email: "nadia.chraibi@journal.example",
+        isCorresponding: true,
+      },
+    ],
+    versions: [
+      {
+        round: 1,
+        hasManuscript: true,
+        hasBlindCopy: true,
+        blindCopyVerified: true,
+        sizeBytes: 610000,
+      },
+    ],
+  },
+
+  // Accepted and already in draft issue — for issue builder demo
+  {
+    id: "sub-editor-accepted-03",
+    authorId: "usr-rev-03",
+    status: "accepted",
+    manuscriptLanguage: "en",
+    currentRound: 1,
+    issueId: "iss-draft-2026-v2-n2",
+    createdAt: "2026-10-01T08:00:00Z",
+    submittedAt: "2026-10-05T10:00:00Z",
+    decidedAt: "2026-11-01T14:00:00Z",
+    decisionNote: "Strong comparative framework. Accepted.",
+    extractionStatus: "succeeded",
+    title: {
+      en: "Justice and Testimony in Andalusian Jurisprudence: A Comparative Study",
+      fr: "Justice et témoignage dans la jurisprudence andalouse : étude comparative",
+      ar: "العدل والشهادة في الفقه الأندلسي: دراسة مقارنة",
+    },
+    abstract: {
+      en: "Comparative analysis of testimonial rules in Maliki and Shafi'i legal manuals produced in al-Andalus.",
+      fr: "Analyse comparative des règles du témoignage dans les manuels juridiques malékites et chaféites d'al-Andalus.",
+      ar: "دراسة مقارنة لأحكام الشهادة في المتون الفقهية المالكية والشافعية الصادرة في الأندلس.",
+    },
+    keywords: {
+      en: ["Andalusian law", "Islamic jurisprudence", "testimony", "Maliki"],
+      ar: ["الفقه الأندلسي", "الشريعة الإسلامية", "الشهادة", "المذهب المالكي"],
+    },
+    authors: [
+      {
+        fullName: "Youssef Bennani",
+        affiliations: ["Department of Philosophy, Hassan II University, Casablanca"],
+        email: "youssef.bennani@journal.example",
+        isCorresponding: true,
+      },
+    ],
+    versions: [
+      {
+        round: 1,
+        hasManuscript: true,
+        hasBlindCopy: true,
+        blindCopyVerified: true,
+        sizeBytes: 520000,
+      },
+    ],
+  },
+
+  // Authored by Editor persona (usr-editor-01) — for Conflict of Interest enforcement
+  {
+    id: "sub-coi-editor",
+    authorId: "usr-editor-01",
+    status: "submitted",
+    manuscriptLanguage: "fr",
+    currentRound: 1,
+    createdAt: "2026-10-25T08:00:00Z",
+    submittedAt: "2026-10-26T10:00:00Z",
+    extractionStatus: "succeeded",
+    title: {
+      en: "Epistemological Frameworks in Early French Medieval Studies",
+      fr: "Cadres épistémologiques dans les premières études médiévales françaises",
+      ar: "الأطر المعرفية في الدراسات الوسيطية الفرنسية المبكرة",
+    },
+    abstract: {
+      en: "Critical examination of nineteenth-century historiographical methods in French medieval literature.",
+      fr: "Examen critique des méthodes historiographiques du XIXe siècle dans la littérature médiévale française.",
+    },
+    keywords: { en: ["historiography", "medieval studies", "epistemology"] },
+    authors: [
+      {
+        fullName: "Hélène Vance",
+        affiliations: ["Institut d'Études Avancées, Sorbonne Université"],
+        email: "editor@journal.example",
+        isCorresponding: true,
+      },
+    ],
+    versions: [
+      {
+        round: 1,
+        hasManuscript: true,
+        hasBlindCopy: true,
+        blindCopyVerified: false,
+        sizeBytes: 520000,
+      },
+    ],
+  },
+];
+
+export const SEED_ISSUES_EDITOR_EXTRAS: Issue[] = [
+  {
+    id: "iss-draft-2026-v2-n2",
+    volume: 2,
+    number: 2,
+    year: 2026,
+    title: {
+      en: "Institutions, Memory, and Legal Cultures in the Islamic West",
+      fr: "Institutions, mémoire et cultures juridiques dans l'Occident islamique",
+      ar: "المؤسسات والذاكرة والثقافات القانونية في الغرب الإسلامي",
+    },
+    status: "draft",
+  },
+];
+
+export const SEED_AUDIT_LOG: AuditEntry[] = [
+  {
+    id: "aud-01",
+    at: "2026-10-08T10:00:00Z",
+    actorId: "usr-editor-01",
+    actorName: "Hélène Vance",
+    action: "blind_copy_verified",
+    target: "submission",
+    targetId: "sub-submitted-verified",
+    details: "Verified round 1 blind copy for double-blind compliance.",
+  },
+  {
+    id: "aud-02",
+    at: "2026-10-15T09:00:00Z",
+    actorId: "usr-editor-01",
+    actorName: "Hélène Vance",
+    action: "reviewer_assigned",
+    target: "submission",
+    targetId: "sub-in-review-01",
+    details: "Assigned reviewer Arthur Pendelton (round 1).",
+  },
+  {
+    id: "aud-03",
+    at: "2026-09-28T14:00:00Z",
+    actorId: "usr-editor-01",
+    actorName: "Hélène Vance",
+    action: "editorial_decision",
+    target: "submission",
+    targetId: "sub-accepted-01",
+    details: "Decision: accepted (round 2).",
+  },
+  {
+    id: "aud-04",
+    at: "2026-04-15T10:00:00Z",
+    actorId: "usr-admin-01",
+    actorName: "Tariq Al-Mansoor",
+    action: "issue_published",
+    target: "issue",
+    targetId: "iss-2026-v2-n1",
+    details: "Published Volume 2, Issue 1 (4 articles).",
+  },
+  {
+    id: "aud-05",
+    at: "2026-09-15T11:00:00Z",
+    actorId: "usr-admin-01",
+    actorName: "Tariq Al-Mansoor",
+    action: "role_changed",
+    target: "user",
+    targetId: "usr-rev-04",
+    details: "Changed role of Miriam Sorkin from author to reviewer.",
+  },
+];
+
+export const SEED_EDITOR_NOTES: EditorNote[] = [
+  {
+    id: "note-01",
+    submissionId: "sub-in-review-01",
+    authorId: "usr-editor-01",
+    authorName: "Hélène Vance",
+    content: "Author contacted editorial office inquiring about archival image rights. Advised to verify permissions prior to copyediting.",
+    createdAt: "2026-10-18T14:30:00Z",
+  },
+  {
+    id: "note-02",
+    submissionId: "sub-revisions-req-01",
+    authorId: "usr-editor-01",
+    authorName: "Hélène Vance",
+    content: "Both reviewers raised concerns regarding the comparative framework in Section 3. Pay special attention to this upon resubmission.",
+    createdAt: "2026-10-02T15:10:00Z",
+  },
+];
+
+export const SEED_EMAIL_TEMPLATES: EmailTemplate[] = [
+  {
+    id: "tmpl-review-invitation",
+    key: "review_invitation",
+    subject: "Invitation to Review: {{submission_title}}",
+    body: "Dear {{reviewer_name}},\n\nOn behalf of {{journal_name}}, I invite you to peer-review the manuscript titled \"{{submission_title}}\".\n\nAbstract:\n{{submission_abstract}}\n\nPlease accept or decline this invitation within 7 days by visiting:\n{{portal_url}}\n\nSincerely,\n{{editor_name}}\n{{journal_name}}",
+    mergeFields: [
+      "reviewer_name",
+      "submission_title",
+      "submission_abstract",
+      "portal_url",
+      "editor_name",
+      "journal_name",
+    ],
+  },
+  {
+    id: "tmpl-review-reminder",
+    key: "review_reminder",
+    subject: "Review Reminder: {{submission_title}}",
+    body: "Dear {{reviewer_name}},\n\nThis is a friendly reminder that your review for \"{{submission_title}}\" is due on {{due_date}}.\n\nYou can access the review workspace at:\n{{portal_url}}\n\nThank you for your valuable contribution,\n{{editor_name}}\n{{journal_name}}",
+    mergeFields: ["reviewer_name", "submission_title", "due_date", "portal_url", "editor_name", "journal_name"],
+  },
+  {
+    id: "tmpl-decision-revisions",
+    key: "decision_revisions",
+    subject: "Editorial Decision: Revisions Requested - {{submission_title}}",
+    body: "Dear {{author_name}},\n\nThank you for submitting your manuscript to {{journal_name}}. The peer review process for \"{{submission_title}}\" is now complete, and revisions are requested.\n\nPlease log in to review the feedback and submit your revision:\n{{portal_url}}\n\nSincerely,\n{{editor_name}}\n{{journal_name}}",
+    mergeFields: ["author_name", "submission_title", "portal_url", "editor_name", "journal_name"],
+  },
+  {
+    id: "tmpl-decision-accept",
+    key: "decision_accept",
+    subject: "Editorial Decision: Accepted - {{submission_title}}",
+    body: "Dear {{author_name}},\n\nWe are pleased to inform you that your manuscript, \"{{submission_title}}\", has been accepted for publication in {{journal_name}}.\n\nOur production team will be in touch regarding copyediting and proofs.\n\nWarm regards,\n{{editor_name}}\n{{journal_name}}",
+    mergeFields: ["author_name", "submission_title", "editor_name", "journal_name"],
+  },
+  {
+    id: "tmpl-decision-reject",
+    key: "decision_reject",
+    subject: "Editorial Decision: {{submission_title}}",
+    body: "Dear {{author_name}},\n\nThank you for submitting \"{{submission_title}}\" to {{journal_name}}. After careful evaluation and peer review, we regret to inform you that we are unable to accept your manuscript for publication.\n\nWe thank you for considering {{journal_name}} and wish you success with your ongoing research.\n\nSincerely,\n{{editor_name}}\n{{journal_name}}",
+    mergeFields: ["author_name", "submission_title", "editor_name", "journal_name"],
+  },
+];

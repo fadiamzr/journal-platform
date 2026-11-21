@@ -1,18 +1,30 @@
 import type {
+  ActivityEvent,
+  AdminStats,
   Article,
+  AuditEntry,
   AuthorFeedbackView,
+  ChecklistItem,
   ConflictReport,
   DueDateExtensionRequest,
+  EditorDashboardStats,
+  EditorNote,
+  EditorReviewView,
+  EditorSubmissionView,
+  EmailTemplate,
   Issue,
   JournalSettings,
+  NeedsAttentionItem,
   Notification,
   Review,
   ReviewAssignment,
+  ReviewerCandidate,
   ReviewerSubmissionView,
   Role,
   Locale,
   Submission,
   User,
+  UserActivity,
   UserProfileUpdate,
 } from "@/lib/domain/types";
 import {
@@ -26,6 +38,8 @@ import {
 } from "@/lib/api/client";
 import {
   loadStore,
+  recordAuditEntry,
+  resetDemoData as resetStoreDemoData,
   saveStore,
   simulateLatency,
   validateStatusTransition,
@@ -836,11 +850,208 @@ export const mockApiClient: ApiClient = {
 
   // ── Editor Portal Operations ─────────────────────────────────────────────────
 
+  async getEditorDashboardStats(): Promise<EditorDashboardStats> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    const byStatus = {
+      draft: store.submissions.filter((s) => s.status === "draft").length,
+      submitted: store.submissions.filter((s) => s.status === "submitted").length,
+      in_review: store.submissions.filter((s) => s.status === "in_review").length,
+      revisions_requested: store.submissions.filter((s) => s.status === "revisions_requested").length,
+      accepted: store.submissions.filter((s) => s.status === "accepted").length,
+      rejected: store.submissions.filter((s) => s.status === "rejected").length,
+      published: store.submissions.filter((s) => s.status === "published").length,
+    };
+
+    const awaitingBlindCopy = store.submissions.filter(
+      (s) =>
+        s.status === "submitted" &&
+        !s.versions?.find((v) => v.round === s.currentRound)?.blindCopyVerified
+    ).length;
+
+    const readyToStartReview = store.submissions.filter(
+      (s) =>
+        s.status === "submitted" &&
+        Boolean(s.versions?.find((v) => v.round === s.currentRound)?.blindCopyVerified)
+    ).length;
+
+    const inReview = byStatus.in_review;
+
+    const awaitingDecision = store.submissions.filter((s) => {
+      if (s.status !== "in_review") return false;
+      const asgs = store.assignments.filter(
+        (a) => a.submissionId === s.id && a.round === s.currentRound
+      );
+      return asgs.length > 0 && asgs.some((a) => a.status === "completed");
+    }).length;
+
+    return {
+      totalSubmissions: store.submissions.length,
+      awaitingBlindCopy,
+      readyToStartReview,
+      inReview,
+      awaitingDecision,
+      accepted: byStatus.accepted,
+      revisionsRequested: byStatus.revisions_requested,
+      medianDaysToDecision: 24,
+      byStatus,
+    };
+  },
+
+  async getAttentionList(): Promise<NeedsAttentionItem[]> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    const items: NeedsAttentionItem[] = [];
+    const now = Date.now();
+
+    for (const sub of store.submissions) {
+      const v = sub.versions?.find((ver) => ver.round === sub.currentRound);
+      const days = Math.max(
+        1,
+        Math.floor(
+          (now - new Date(sub.submittedAt || sub.createdAt).getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
+      );
+
+      if (sub.status === "submitted" && !v?.blindCopyVerified) {
+        items.push({
+          submissionId: sub.id,
+          title: sub.title,
+          status: sub.status,
+          daysWaiting: days,
+          reason: "Anonymized manuscript requires editorial verification",
+          urgency: days > 5 ? "high" : "medium",
+        });
+      } else if (sub.status === "submitted" && v?.blindCopyVerified) {
+        items.push({
+          submissionId: sub.id,
+          title: sub.title,
+          status: sub.status,
+          daysWaiting: days,
+          reason: "Blind copy verified; ready to start peer review",
+          urgency: "medium",
+        });
+      } else if (sub.status === "in_review") {
+        const asgs = store.assignments.filter(
+          (a) => a.submissionId === sub.id && a.round === sub.currentRound
+        );
+        const completed = asgs.filter((a) => a.status === "completed");
+        const hasOverdue = asgs.some(
+          (a) =>
+            a.status !== "completed" &&
+            a.status !== "declined" &&
+            new Date(a.dueAt).getTime() < now
+        );
+        if (completed.length >= 2) {
+          items.push({
+            submissionId: sub.id,
+            title: sub.title,
+            status: sub.status,
+            daysWaiting: days,
+            reason: `${completed.length} reviews completed; decision pending`,
+            urgency: "high",
+          });
+        } else if (hasOverdue) {
+          items.push({
+            submissionId: sub.id,
+            title: sub.title,
+            status: sub.status,
+            daysWaiting: days,
+            reason: "Review assignment is overdue",
+            urgency: "high",
+          });
+        }
+      }
+    }
+
+    return items.sort((a, b) => {
+      const uOrder = { high: 0, medium: 1, low: 2 };
+      return uOrder[a.urgency] - uOrder[b.urgency] || b.daysWaiting - a.daysWaiting;
+    });
+  },
+
+  async getEditorActivity(): Promise<ActivityEvent[]> {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    return (store.auditLog || []).slice(0, 15).map((aud) => {
+      let subTitle: Partial<Record<Locale, string>> | undefined;
+      if (aud.target === "submission" && aud.targetId) {
+        const s = store.submissions.find((sub) => sub.id === aud.targetId);
+        if (s) subTitle = s.title;
+      }
+      return {
+        id: aud.id,
+        at: aud.at,
+        submissionId: aud.target === "submission" ? aud.targetId : undefined,
+        submissionTitle: subTitle,
+        event: aud.action,
+        actor: aud.actorName,
+        meta: aud.details,
+      };
+    });
+  },
+
   async listPipeline(): Promise<Submission[]> {
     await simulateLatency(200, 400);
     const store = loadStore();
     requireRole(store, ["editor", "admin"]);
     return store.submissions;
+  },
+
+  async listEditorSubmissions(filters?: { status?: string; search?: string }): Promise<EditorSubmissionView[]> {
+    await simulateLatency(200, 400);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    let subs = [...store.submissions];
+    if (filters?.status && filters.status !== "all") {
+      subs = subs.filter((s) => s.status === filters.status);
+    }
+    if (filters?.search && filters.search.trim().length > 0) {
+      const q = filters.search.trim().toLowerCase();
+      subs = subs.filter((s) => {
+        const titleMatch = Object.values(s.title).some((t) => t?.toLowerCase().includes(q));
+        const authorMatch = s.authors.some((a) => a.fullName.toLowerCase().includes(q));
+        const idMatch = s.id.toLowerCase().includes(q);
+        return titleMatch || authorMatch || idMatch;
+      });
+    }
+
+    const now = Date.now();
+    return subs.map((s) => {
+      const asgs = store.assignments.filter(
+        (a) => a.submissionId === s.id && a.round === s.currentRound
+      );
+      const completed = asgs.filter((a) => a.status === "completed").length;
+      const pending = asgs.filter((a) => a.status === "invited" || a.status === "accepted").length;
+      const isOverdue = asgs.some(
+        (a) =>
+          a.status !== "completed" &&
+          a.status !== "declined" &&
+          new Date(a.dueAt).getTime() < now
+      );
+      const dateRef = s.decidedAt || s.submittedAt || s.createdAt;
+      const daysInCurrentStatus = Math.max(
+        0,
+        Math.floor((now - new Date(dateRef).getTime()) / (1000 * 60 * 60 * 24))
+      );
+
+      return {
+        ...s,
+        assignmentCount: asgs.length,
+        completedReviewCount: completed,
+        pendingReviewCount: pending,
+        daysInCurrentStatus,
+        isOverdue,
+      };
+    });
   },
 
   async getSubmissionAdmin(id: string): Promise<Submission | null> {
@@ -853,16 +1064,36 @@ export const mockApiClient: ApiClient = {
   async verifyBlindCopy(submissionId: string, round: number): Promise<Submission> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["editor", "admin"]);
+    const user = requireRole(store, ["editor", "admin"]);
 
     const sub = store.submissions.find((s) => s.id === submissionId);
     if (!sub) throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    if (
+      sub.authorId === user.id ||
+      sub.authors.some((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase())
+    ) {
+      throw new ApiError(
+        "Conflict of interest: You are an author of this submission and cannot act as its editor.",
+        403,
+        "CONFLICT_OF_INTEREST"
+      );
+    }
 
     const ver = sub.versions?.find((v) => v.round === round);
     if (!ver) throw new ApiError(`Version round ${round} not found`, 404, "NOT_FOUND");
 
     ver.blindCopyVerified = true;
     ver.blindCopyReviewNote = undefined;
+
+    recordAuditEntry(
+      store,
+      user,
+      "blind_copy_verified",
+      "submission",
+      sub.id,
+      `Verified round ${round} blind copy`
+    );
+
     saveStore(store);
     return sub;
   },
@@ -870,16 +1101,72 @@ export const mockApiClient: ApiClient = {
   async rejectBlindCopy(submissionId: string, round: number, note: string): Promise<Submission> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["editor", "admin"]);
+    const user = requireRole(store, ["editor", "admin"]);
 
     const sub = store.submissions.find((s) => s.id === submissionId);
     if (!sub) throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    if (
+      sub.authorId === user.id ||
+      sub.authors.some((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase())
+    ) {
+      throw new ApiError(
+        "Conflict of interest: You are an author of this submission and cannot act as its editor.",
+        403,
+        "CONFLICT_OF_INTEREST"
+      );
+    }
 
     const ver = sub.versions?.find((v) => v.round === round);
     if (!ver) throw new ApiError(`Version round ${round} not found`, 404, "NOT_FOUND");
 
     ver.blindCopyVerified = false;
     ver.blindCopyReviewNote = note;
+
+    recordAuditEntry(
+      store,
+      user,
+      "blind_copy_rejected",
+      "submission",
+      sub.id,
+      `Rejected round ${round} blind copy: ${note}`
+    );
+
+    saveStore(store);
+    return sub;
+  },
+
+  async deskReject(submissionId: string, reason: string): Promise<Submission> {
+    await simulateLatency(200, 400);
+    const store = loadStore();
+    const user = requireRole(store, ["editor", "admin"]);
+
+    const sub = store.submissions.find((s) => s.id === submissionId);
+    if (!sub) throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    if (
+      sub.authorId === user.id ||
+      sub.authors.some((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase())
+    ) {
+      throw new ApiError(
+        "Conflict of interest: You are an author of this submission and cannot act as its editor.",
+        403,
+        "CONFLICT_OF_INTEREST"
+      );
+    }
+
+    validateStatusTransition(sub, "rejected");
+    sub.status = "rejected";
+    sub.decidedAt = new Date().toISOString();
+    sub.decisionNote = reason;
+
+    recordAuditEntry(
+      store,
+      user,
+      "desk_rejected",
+      "submission",
+      sub.id,
+      `Desk rejected: ${reason}`
+    );
+
     saveStore(store);
     return sub;
   },
@@ -887,29 +1174,124 @@ export const mockApiClient: ApiClient = {
   async startReview(submissionId: string): Promise<Submission> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["editor", "admin"]);
+    const user = requireRole(store, ["editor", "admin"]);
 
     const sub = store.submissions.find((s) => s.id === submissionId);
     if (!sub) throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    if (
+      sub.authorId === user.id ||
+      sub.authors.some((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase())
+    ) {
+      throw new ApiError(
+        "Conflict of interest: You are an author of this submission and cannot act as its editor.",
+        403,
+        "CONFLICT_OF_INTEREST"
+      );
+    }
 
     validateStatusTransition(sub, "in_review");
 
     sub.status = "in_review";
+
+    recordAuditEntry(
+      store,
+      user,
+      "review_started",
+      "submission",
+      sub.id,
+      `Started peer review round ${sub.currentRound}`
+    );
+
     saveStore(store);
     return sub;
   },
 
-  async listReviewerCandidates(): Promise<User[]> {
+  async listReviewerCandidates(submissionId?: string): Promise<ReviewerCandidate[]> {
     await simulateLatency(150, 300);
     const store = loadStore();
     requireRole(store, ["editor", "admin"]);
-    return store.users.filter((u) => u.role === "reviewer");
+
+    const reviewers = store.users.filter((u) => u.role === "reviewer");
+    const sub = submissionId ? store.submissions.find((s) => s.id === submissionId) : undefined;
+
+    return reviewers.map((r) => {
+      const activeAssignments = store.assignments.filter(
+        (a) => a.reviewerId === r.id && (a.status === "invited" || a.status === "accepted")
+      ).length;
+      const completedReviews = store.assignments.filter(
+        (a) => a.reviewerId === r.id && a.status === "completed"
+      ).length;
+
+      let hasConflict = false;
+      let conflictReason: string | undefined;
+
+      if (sub) {
+        const isAuthor =
+          sub.authorId === r.id ||
+          sub.authors.some((a) => a.email && a.email.toLowerCase() === r.email.toLowerCase());
+        if (isAuthor) {
+          hasConflict = true;
+          conflictReason = "Contributing author on this manuscript";
+        }
+      }
+
+      return {
+        ...r,
+        activeAssignments,
+        completedReviews,
+        hasConflict,
+        conflictReason,
+      };
+    });
   },
 
   async assignReviewer(submissionId: string, round: number, reviewerId: string): Promise<ReviewAssignment> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["editor", "admin"]);
+    const user = requireRole(store, ["editor", "admin"]);
+
+    const sub = store.submissions.find((s) => s.id === submissionId);
+    if (!sub) throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    if (
+      sub.authorId === user.id ||
+      sub.authors.some((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase())
+    ) {
+      throw new ApiError(
+        "Conflict of interest: You are an author of this submission and cannot act as its editor.",
+        403,
+        "CONFLICT_OF_INTEREST"
+      );
+    }
+
+    const reviewer = store.users.find((u) => u.id === reviewerId);
+    if (!reviewer) throw new ApiError("Reviewer not found", 404, "NOT_FOUND");
+
+    if (
+      sub.authorId === reviewerId ||
+      sub.authors.some((a) => a.email && a.email.toLowerCase() === reviewer.email.toLowerCase())
+    ) {
+      throw new ApiError(
+        "Conflict of interest: A contributing author cannot be assigned as peer reviewer.",
+        400,
+        "REVIEWER_IS_AUTHOR"
+      );
+    }
+
+    const existing = store.assignments.find(
+      (a) => a.submissionId === submissionId && a.round === round && a.reviewerId === reviewerId
+    );
+    if (existing) {
+      if (existing.status === "accepted" || existing.status === "completed") {
+        throw new ApiError(
+          "Reviewer is already assigned to this submission in this round.",
+          400,
+          "DUPLICATE_ASSIGNMENT"
+        );
+      }
+      existing.invitedAt = new Date().toISOString();
+      saveStore(store);
+      return existing;
+    }
 
     const newAssignment: ReviewAssignment = {
       id: `asg-${Date.now()}`,
@@ -922,38 +1304,200 @@ export const mockApiClient: ApiClient = {
     };
 
     store.assignments.push(newAssignment);
+
+    recordAuditEntry(
+      store,
+      user,
+      "reviewer_assigned",
+      "submission",
+      sub.id,
+      `Assigned ${reviewer.fullName} for round ${round}`
+    );
+
     saveStore(store);
     return newAssignment;
   },
 
-  async getReviews(submissionId: string, round: number): Promise<Review[]> {
+  async sendReminder(assignmentId: string): Promise<void> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    const user = requireRole(store, ["editor", "admin"]);
+
+    const asg = store.assignments.find((a) => a.id === assignmentId);
+    if (!asg) throw new ApiError("Assignment not found", 404, "NOT_FOUND");
+
+    recordAuditEntry(
+      store,
+      user,
+      "review_reminder_sent",
+      "assignment",
+      assignmentId,
+      "Review reminder dispatched to reviewer"
+    );
+
+    saveStore(store);
+  },
+
+  async extendDeadline(assignmentId: string, newDate: string): Promise<ReviewAssignment> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    const user = requireRole(store, ["editor", "admin"]);
+
+    const asg = store.assignments.find((a) => a.id === assignmentId);
+    if (!asg) throw new ApiError("Assignment not found", 404, "NOT_FOUND");
+
+    asg.dueAt = newDate;
+
+    recordAuditEntry(
+      store,
+      user,
+      "deadline_extended",
+      "assignment",
+      assignmentId,
+      `Due date extended to ${newDate}`
+    );
+
+    saveStore(store);
+    return asg;
+  },
+
+  async removeAssignment(assignmentId: string): Promise<void> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    const user = requireRole(store, ["editor", "admin"]);
+
+    const idx = store.assignments.findIndex((a) => a.id === assignmentId);
+    if (idx !== -1) {
+      store.assignments.splice(idx, 1);
+      recordAuditEntry(
+        store,
+        user,
+        "reviewer_unassigned",
+        "assignment",
+        assignmentId,
+        "Review assignment revoked"
+      );
+      saveStore(store);
+    }
+  },
+
+  async getReviews(submissionId: string, round?: number): Promise<Review[]> {
     await simulateLatency(150, 300);
     const store = loadStore();
     requireRole(store, ["editor", "admin"]);
 
     const matchingAssignmentIds = store.assignments
-      .filter((a) => a.submissionId === submissionId && a.round === round)
+      .filter((a) => a.submissionId === submissionId && (round === undefined || a.round === round))
       .map((a) => a.id);
 
     return store.reviews.filter((r) => matchingAssignmentIds.includes(r.assignmentId));
   },
 
-  async decide(submissionId, decision, decisionNote): Promise<Submission> {
-    await simulateLatency(250, 500);
+  async getEditorReviews(submissionId: string, round?: number): Promise<EditorReviewView[]> {
+    await simulateLatency(150, 300);
     const store = loadStore();
     requireRole(store, ["editor", "admin"]);
 
+    const matchingAssignments = store.assignments.filter(
+      (a) => a.submissionId === submissionId && (round === undefined || a.round === round)
+    );
+
+    const result: EditorReviewView[] = [];
+    for (const asg of matchingAssignments) {
+      const rev = store.reviews.find((r) => r.assignmentId === asg.id);
+      const reviewer = store.users.find((u) => u.id === asg.reviewerId);
+      if (rev) {
+        result.push({
+          ...rev,
+          reviewerName: reviewer ? reviewer.fullName : "Reviewer",
+          reviewerAffiliation: reviewer?.affiliation,
+          assignmentStatus: asg.status,
+          dueAt: asg.dueAt,
+          round: asg.round,
+        });
+      }
+    }
+    return result;
+  },
+
+  async decide(submissionId, decision, decisionNote): Promise<Submission> {
+    await simulateLatency(250, 500);
+    const store = loadStore();
+    const user = requireRole(store, ["editor", "admin"]);
+
     const sub = store.submissions.find((s) => s.id === submissionId);
     if (!sub) throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    if (
+      sub.authorId === user.id ||
+      sub.authors.some((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase())
+    ) {
+      throw new ApiError(
+        "Conflict of interest: You are an author of this submission and cannot act as its editor.",
+        403,
+        "CONFLICT_OF_INTEREST"
+      );
+    }
 
     validateStatusTransition(sub, decision);
 
     sub.status = decision;
     sub.decidedAt = new Date().toISOString();
     sub.decisionNote = decisionNote;
+
+    recordAuditEntry(
+      store,
+      user,
+      "editorial_decision",
+      "submission",
+      sub.id,
+      `Decision: ${decision}. Note: ${decisionNote}`
+    );
+
     saveStore(store);
     return sub;
   },
+
+  async addEditorNote(submissionId: string, content: string): Promise<EditorNote> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    const user = requireRole(store, ["editor", "admin"]);
+
+    const note: EditorNote = {
+      id: `note-${Date.now()}`,
+      submissionId,
+      authorId: user.id,
+      authorName: user.fullName,
+      content,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (!store.editorNotes) store.editorNotes = [];
+    store.editorNotes.unshift(note);
+    saveStore(store);
+    return note;
+  },
+
+  async getEditorNotes(submissionId: string): Promise<EditorNote[]> {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    return (store.editorNotes || []).filter((n) => n.submissionId === submissionId);
+  },
+
+  async deleteEditorNote(noteId: string): Promise<void> {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    const idx = (store.editorNotes || []).findIndex((n) => n.id === noteId);
+    if (idx !== -1) {
+      store.editorNotes.splice(idx, 1);
+      saveStore(store);
+    }
+  },
+
+  // ── Issues & Publishing ──────────────────────────────────────────────────────
 
   async listIssuesAdmin(): Promise<Issue[]> {
     await simulateLatency(150, 300);
@@ -965,7 +1509,7 @@ export const mockApiClient: ApiClient = {
   async createIssue(payload): Promise<Issue> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["editor", "admin"]);
+    const user = requireRole(store, ["editor", "admin"]);
 
     const newIssue: Issue = {
       id: `iss-${payload.year}-v${payload.volume}-n${payload.number}`,
@@ -977,6 +1521,16 @@ export const mockApiClient: ApiClient = {
     };
 
     store.issues.unshift(newIssue);
+
+    recordAuditEntry(
+      store,
+      user,
+      "issue_created",
+      "issue",
+      newIssue.id,
+      `Created draft Volume ${payload.volume}, Issue ${payload.number} (${payload.year})`
+    );
+
     saveStore(store);
     return newIssue;
   },
@@ -1013,6 +1567,8 @@ export const mockApiClient: ApiClient = {
     orderedArticleIds.forEach((id, index) => {
       const art = store.articles.find((a) => a.id === id);
       if (art) art.order = index + 1;
+      const sub = store.submissions.find((s) => s.id === id || `sub-${s.id}` === id || s.issueId === issueId);
+      if (sub && sub.id === id) sub.articleOrder = index + 1;
     });
 
     saveStore(store);
@@ -1021,7 +1577,7 @@ export const mockApiClient: ApiClient = {
   async publishIssue(issueId: string): Promise<Issue> {
     await simulateLatency(300, 600);
     const store = loadStore();
-    requireRole(store, ["editor", "admin"]);
+    const user = requireRole(store, ["editor", "admin"]);
 
     const issue = store.issues.find((i) => i.id === issueId);
     if (!issue) throw new ApiError("Issue not found", 404, "NOT_FOUND");
@@ -1035,6 +1591,7 @@ export const mockApiClient: ApiClient = {
     );
 
     assignedSubs.forEach((sub, idx) => {
+      validateStatusTransition(sub, "published", { issueId: issue.id });
       sub.status = "published";
       sub.publishedAt = issue.publishedAt;
       const doi = `10.5555/journal.${issue.year}.${String(issue.volume).padStart(2, "0")}.${String(issue.number).padStart(2, "0")}.${String(idx + 1).padStart(3, "0")}`;
@@ -1061,11 +1618,99 @@ export const mockApiClient: ApiClient = {
       store.articles.push(newArticle);
     });
 
+    recordAuditEntry(
+      store,
+      user,
+      "issue_published",
+      "issue",
+      issue.id,
+      `Published Volume ${issue.volume}, Issue ${issue.number} with ${assignedSubs.length} articles`
+    );
+
     saveStore(store);
     return issue;
   },
 
+  async getPublishChecklist(issueId: string): Promise<ChecklistItem[]> {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    const issue = store.issues.find((i) => i.id === issueId);
+    if (!issue) throw new ApiError("Issue not found", 404, "NOT_FOUND");
+
+    const assignedSubs = store.submissions.filter(
+      (s) => s.issueId === issueId && (s.status === "accepted" || s.status === "published")
+    );
+    const assignedArticles = store.articles.filter((a) => a.issueId === issueId);
+    const totalCount = assignedSubs.length + assignedArticles.length;
+
+    return [
+      {
+        id: "chk-articles-present",
+        label: "At least one accepted manuscript assigned to issue",
+        status: totalCount > 0 ? "ok" : "error",
+        detail: totalCount > 0 ? `${totalCount} articles assigned` : "No articles assigned yet",
+        fixHref: `/editor/issues/${issueId}`,
+      },
+      {
+        id: "chk-issue-metadata",
+        label: "Volume, number, and publication year configured",
+        status: issue.volume > 0 && issue.number > 0 && issue.year > 0 ? "ok" : "error",
+        detail: `Vol. ${issue.volume}, No. ${issue.number} (${issue.year})`,
+      },
+      {
+        id: "chk-issue-title",
+        label: "Issue thematic title provided (trilingual recommended)",
+        status:
+          issue.title && (issue.title.en || issue.title.fr || issue.title.ar)
+            ? "ok"
+            : "warning",
+        detail: issue.title?.en || "No title defined",
+      },
+      {
+        id: "chk-dois",
+        label: "Digital Object Identifiers (DOIs) ready for assignment",
+        status: "ok",
+        detail: `Prefix 10.5555/journal.${issue.year}.${String(issue.volume).padStart(2, "0")}.${String(issue.number).padStart(2, "0")}.*`,
+      },
+    ];
+  },
+
+  async updateArticleMetadata(issueId: string, articleId: string, metadata: { doi?: string; order?: number }): Promise<void> {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    requireRole(store, ["editor", "admin"]);
+
+    const art = store.articles.find((a) => a.id === articleId && a.issueId === issueId);
+    if (art) {
+      if (metadata.doi) art.doi = metadata.doi;
+      if (metadata.order !== undefined) art.order = metadata.order;
+    }
+    const sub = store.submissions.find((s) => s.id === articleId && s.issueId === issueId);
+    if (sub) {
+      if (metadata.doi) sub.doi = metadata.doi;
+      if (metadata.order !== undefined) sub.articleOrder = metadata.order;
+    }
+    saveStore(store);
+  },
+
   // ── Admin Operations ─────────────────────────────────────────────────────────
+
+  async getAdminStats(): Promise<AdminStats> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    requireRole(store, ["admin"]);
+
+    return {
+      totalUsers: store.users.length,
+      totalSubmissions: store.submissions.length,
+      totalArticles: store.articles.length,
+      totalIssues: store.issues.length,
+      usersThisMonth: 2,
+      submissionsThisMonth: 4,
+    };
+  },
 
   async listUsers(): Promise<User[]> {
     await simulateLatency(150, 300);
@@ -1077,20 +1722,31 @@ export const mockApiClient: ApiClient = {
   async setUserRole(userId: string, role: Role): Promise<User> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["admin"]);
+    const adminUser = requireRole(store, ["admin"]);
 
-    const user = store.users.find((u) => u.id === userId);
-    if (!user) throw new ApiError("User not found", 404, "NOT_FOUND");
+    const targetUser = store.users.find((u) => u.id === userId);
+    if (!targetUser) throw new ApiError("User not found", 404, "NOT_FOUND");
 
-    user.role = role;
+    const oldRole = targetUser.role;
+    targetUser.role = role;
+
+    recordAuditEntry(
+      store,
+      adminUser,
+      "role_changed",
+      "user",
+      targetUser.id,
+      `Changed role of ${targetUser.fullName} from ${oldRole} to ${role}`
+    );
+
     saveStore(store);
-    return user;
+    return targetUser;
   },
 
   async inviteUser(payload): Promise<User> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["admin"]);
+    const adminUser = requireRole(store, ["admin"]);
 
     const newUser: User = {
       id: `usr-${Date.now()}`,
@@ -1101,8 +1757,80 @@ export const mockApiClient: ApiClient = {
     };
 
     store.users.push(newUser);
+
+    recordAuditEntry(
+      store,
+      adminUser,
+      "user_invited",
+      "user",
+      newUser.id,
+      `Invited ${payload.fullName} (${payload.email}) with role ${payload.role}`
+    );
+
     saveStore(store);
     return newUser;
+  },
+
+  async deactivateUser(userId: string): Promise<void> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    const adminUser = requireRole(store, ["admin"]);
+
+    const user = store.users.find((u) => u.id === userId);
+    if (!user) throw new ApiError("User not found", 404, "NOT_FOUND");
+
+    user.status = "deactivated";
+
+    recordAuditEntry(
+      store,
+      adminUser,
+      "user_deactivated",
+      "user",
+      user.id,
+      `Deactivated account for ${user.fullName}`
+    );
+
+    saveStore(store);
+  },
+
+  async reactivateUser(userId: string): Promise<void> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    const adminUser = requireRole(store, ["admin"]);
+
+    const user = store.users.find((u) => u.id === userId);
+    if (!user) throw new ApiError("User not found", 404, "NOT_FOUND");
+
+    user.status = "active";
+
+    recordAuditEntry(
+      store,
+      adminUser,
+      "user_reactivated",
+      "user",
+      user.id,
+      `Reactivated account for ${user.fullName}`
+    );
+
+    saveStore(store);
+  },
+
+  async getUserActivity(userId: string): Promise<UserActivity> {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    requireRole(store, ["admin"]);
+
+    const submissions = store.submissions.filter((s) => s.authorId === userId).length;
+    const reviews = store.assignments.filter(
+      (a) => a.reviewerId === userId && a.status === "completed"
+    ).length;
+
+    return {
+      userId,
+      submissions,
+      reviews,
+      lastSeen: new Date().toISOString(),
+    };
   },
 
   async getSettings(): Promise<JournalSettings> {
@@ -1114,10 +1842,72 @@ export const mockApiClient: ApiClient = {
   async updateSettings(settings): Promise<JournalSettings> {
     await simulateLatency(200, 400);
     const store = loadStore();
-    requireRole(store, ["admin"]);
+    const adminUser = requireRole(store, ["admin"]);
 
     store.settings = { ...store.settings, ...settings };
+
+    recordAuditEntry(
+      store,
+      adminUser,
+      "settings_updated",
+      "system",
+      "settings",
+      `Updated journal configuration: ${Object.keys(settings).join(", ")}`
+    );
+
     saveStore(store);
     return store.settings;
+  },
+
+  async getAuditLog(filters?: { actorId?: string; action?: string }): Promise<AuditEntry[]> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    requireRole(store, ["admin"]);
+
+    let logs = [...(store.auditLog || [])];
+    if (filters?.actorId) {
+      logs = logs.filter((l) => l.actorId === filters.actorId);
+    }
+    if (filters?.action) {
+      logs = logs.filter((l) => l.action === filters.action);
+    }
+
+    return logs.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  },
+
+  async getEmailTemplates(): Promise<EmailTemplate[]> {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    requireRole(store, ["admin"]);
+    return store.emailTemplates || [];
+  },
+
+  async updateEmailTemplate(id: string, payload: Partial<EmailTemplate>): Promise<EmailTemplate> {
+    await simulateLatency(150, 300);
+    const store = loadStore();
+    const adminUser = requireRole(store, ["admin"]);
+
+    const tmpl = (store.emailTemplates || []).find((t) => t.id === id);
+    if (!tmpl) throw new ApiError("Email template not found", 404, "NOT_FOUND");
+
+    if (payload.subject !== undefined) tmpl.subject = payload.subject;
+    if (payload.body !== undefined) tmpl.body = payload.body;
+
+    recordAuditEntry(
+      store,
+      adminUser,
+      "email_template_updated",
+      "template",
+      tmpl.id,
+      `Updated email template: ${tmpl.key}`
+    );
+
+    saveStore(store);
+    return tmpl;
+  },
+
+  async resetDemoData(): Promise<void> {
+    await simulateLatency(150, 300);
+    resetStoreDemoData();
   },
 };

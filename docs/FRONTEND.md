@@ -489,3 +489,131 @@ Strict isolation is enforced at both domain and presentation layers:
    - Swept and stripped all academic honorifics ("Dr.", "Prof.") from user names in portal chrome, welcome headers, persona switchers, registration placeholders, and editorial board brand configuration.
    - Added `stripHonorifics` utility in `lib/utils.ts`.
 
+---
+
+## 13. Editor Portal, Admin Portal & Final Polish (Stage F3)
+
+Stage F3 completes the frontend implementation of the academic journal platform, delivering full editorial pipeline governance, issue assembly, atomic publishing, user administration, and system configuration on top of the established design system and mock architecture.
+
+### 13.1 Route Map & Navigation Architecture
+
+```mermaid
+graph TD
+    Root["/[locale]/portal (Dynamic Role Router)"] -->|role = author| Author["/[locale]/author"]
+    Root -->|role = reviewer| Reviewer["/[locale]/reviewer"]
+    Root -->|role = editor| Editor["/[locale]/editor"]
+    Root -->|role = admin| Admin["/[locale]/admin"]
+
+    subgraph Editor Portal
+        Editor --> EditorPipeline["/[locale]/editor/pipeline (Kanban & Table)"]
+        Editor --> EditorDetail["/[locale]/editor/[id] (7-Tab Submission Inspection)"]
+        Editor --> EditorReviewers["/[locale]/editor/reviewers (Reviewer Directory)"]
+        Editor --> EditorIssues["/[locale]/editor/issues (Issues Catalog)"]
+        EditorIssues --> IssueBuilder["/[locale]/editor/issues/[id] (ToC Builder)"]
+    end
+
+    subgraph Admin Portal
+        Admin --> AdminUsers["/[locale]/admin/users (User Management & Roles)"]
+        Admin --> AdminSettings["/[locale]/admin/settings (Journal, Policy, Templates)"]
+        Admin --> AdminAudit["/[locale]/admin/audit (System Audit Log)"]
+    end
+```
+
+### 13.2 Editor Portal (`/editor`)
+
+1. **Editor Dashboard (`/editor`)**:
+   - **Queue Summary Cards (`DashboardQueueCards`)**: 6 actionable cards for pipeline queues: *Needs Blind Copy Verification*, *Ready for Review*, *In Review*, *Decision Pending*, *Revisions Requested*, and *Accepted & Unscheduled*, plus a median days to decision metric badge.
+   - **Prioritized Attention List (`AttentionList`)**: Urgency-sorted list highlighting submissions requiring editorial intervention (e.g., unverified blind copy > 3 days, review overdue > 7 days, 2 reviews completed awaiting decision).
+   - **Accessible Status Bar Chart (`StatusBarChart`)**: Pure CSS/SVG bar chart visualization (no third-party charting libraries) accompanied by a screen-reader-only descriptive text alternative (`chartTextAlt`).
+   - **Audit Activity Timeline (`ActivityTimeline`)**: Real-time log of recent editorial and workflow events.
+
+2. **Pipeline Board & Submissions Management (`/editor/pipeline`, `/editor/[id]`)**:
+   - **Dual View**: Seamlessly toggle between a Kanban board layout and a dense, sortable data table (`PipelineTableView`).
+   - **Filter Bar**: Search by title, manuscript ID, or author name; filter by status chips with count badges.
+   - **Submission Detail Tabs (`SubmissionDetailTabs`)**: 7 comprehensive tabs:
+     - *Overview*: Metadata, author affiliations, ORCIDs, and round indicator.
+     - *Manuscript*: Version comparison, word count, PDF download, and AI extraction results.
+     - *Reviewers*: Candidate pool search, assignment dialog, reminder triggers, and extension approvals.
+     - *Reviews*: Side-by-side rubric scores, recommendation badges, and anonymous comments.
+     - *Decision*: Accept / Revisions / Reject editor with letter templates and preview modal.
+     - *Notes*: Internal confidential editorial discussion thread shielded via RLS.
+     - *History*: Complete lifecycle audit trail.
+   - **Blind Copy Verification Panel (`BlindCopyCheckPanel`)**: Tools to verify anonymity, inspect file metadata, approve blind copy for peer review, or return to author with corrective feedback.
+   - **Conflict of Interest Protection**: Prominently displays a warning banner and disables all action buttons if the viewing editor is an author or co-author on the submission.
+
+### 13.3 Issue Assembly & Publishing Suite (`/editor/issues`, `/editor/issues/[id]`)
+
+1. **Issue Catalog (`/editor/issues`)**:
+   - Filterable by Draft and Published status.
+   - Issue cards show Volume, Number, Year, thematic title, article counts, and publication date.
+   - *New Issue Modal (`NewIssueDialog`)*: Create new volumes with trilingual titles (EN/FR/AR).
+
+2. **Interactive Issue Builder (`IssueBuilder`)**:
+   - **Two-Pane Layout**: Left pane displays unscheduled accepted submissions; right pane displays the active Table of Contents (ToC).
+   - **Accessible Drag-and-Drop (`@dnd-kit`)**: Built with `@dnd-kit/core`, `@dnd-kit/sortable`, and `@dnd-kit/utilities`. Supports mouse pointer dragging, touch, and complete keyboard accessibility (`Space`/`Enter` to pick up, `ArrowUp`/`ArrowDown` to shift positions). Includes live screen-reader announcements (`aria-live="polite"`).
+   - **Pre-Publication Checklist (`PublishChecklist`)**: Validates 4 mandatory conditions before publishing (minimum 1 article, metadata configured, issue title present, DOI prefix configured). Provides deep-link fix shortcuts.
+   - **Atomic Publication**: Confirmed via destructive modal. Atomically assigns sequential DOIs (`10.5555/journal.YYYY.VV.NN.XXX`), updates publication timestamp, marks all submissions as `published`, generates public article records, and refreshes the public issue archive.
+
+### 13.4 Admin Portal (`/admin`)
+
+1. **Administrative Overview (`/admin`)**:
+   - KPI cards: Registered Users, Total Submissions, Published Articles, Published Issues.
+   - Quick action shortcuts to User Management, Journal Settings, System Audit, and Editorial Pipeline.
+   - Recent user registrations and audit event summaries.
+
+2. **User & Role Governance (`/admin/users`)**:
+   - Dense tabular view with search by name, email, or affiliation; filtered by role and account status.
+   - *Change Role Dialog (`ChangeRoleDialog`)*: Modifies user role with mandatory administrative reason and clear notice that permissions update upon next sign-in.
+   - *Invite User Dialog (`InviteUserDialog`)*: Dispatches invitations with designated role.
+   - *Account Deactivation / Reactivation*: Guarded by confirmation modals; disables login and access without deleting historical activity.
+
+3. **Journal Settings (`/admin/settings`)**:
+   - *General*: Journal Name, Publisher, Print/Online ISSNs, Contact Email, Open Submissions toggle.
+   - *Peer Review Policy*: Default round duration (days, default 21), required reviews per round (default 2), and locked double-blind peer review policy badge.
+   - *Email Template Editor (`EmailTemplateEditor`)*: Subject and body editor for key automated triggers with clickable merge-field chips (`{author_name}`, `{manuscript_title}`, `{due_date}`, etc.) that insert directly into the active field.
+   - *Developer & Demo Tools (`DemoToolsPanel`)*: Prominent, well-guarded "Reset Demo Data" button with confirmation modal that restores all mock stores to factory seed state.
+
+4. **System Audit Log (`/admin/audit`)**:
+   - Dense immutable tabular ledger showing Timestamp, Actor, Action, Target, and Details.
+   - Searchable by actor or target; filterable by action type; expandable detail rows for full inspection.
+
+### 13.5 Complete Workflow State Machine & Transition Rules
+
+| From Status | Allowed To Status | Guard Condition / Permission |
+|---|---|---|
+| `draft` | `submitted` | Requires uploaded manuscript file (`round1.hasManuscript = true`). |
+| `submitted` | `in_review` | Requires editor-verified blind copy (`blindCopyVerified = true`). |
+| `submitted` | `rejected` | Direct editorial desk rejection without peer review. Requires editorial letter. |
+| `in_review` | `revisions_requested` | Requires editorial decision and feedback letter. |
+| `in_review` | `accepted` | Requires editorial decision and feedback letter. |
+| `in_review` | `rejected` | Requires editorial decision and feedback letter. |
+| `revisions_requested` | `submitted` | Requires author resubmission with uploaded revision PDF and response note. Increments round number. |
+| `accepted` | `published` | **Only permitted through Issue Publication workflow.** Direct transition blocked. |
+| `accepted` | `rejected` | Permitted for editors in case of post-acceptance retraction or compliance failure. |
+| `published` | *None* | Terminal state. Immutable public record. |
+| `rejected` | *None* | Terminal state. Closed submission. |
+
+### 13.6 Conflict of Interest (COI) Defense Matrix
+
+| Actor | Context / Action | Restriction | Enforced Error |
+|---|---|---|---|
+| **Editor** | Author on submission | Cannot verify blind copy, assign reviewers, or record editorial decisions. | `ApiError(403, "CONFLICT_OF_INTEREST")` |
+| **Editor** | Reviewer assignment | Cannot assign manuscript author as reviewer on their own submission. | `ApiError(400, "REVIEWER_IS_AUTHOR")` |
+| **Editor** | Reviewer assignment | Cannot assign the same reviewer twice in the same round. | `ApiError(400, "DUPLICATE_ASSIGNMENT")` |
+| **Reviewer** | Assigned to submission | Cannot view author names, affiliations, or raw un-anonymized manuscript. | Compile-time & runtime omission |
+| **Author** | Completed review round | Cannot view reviewer identities or confidential editor notes. | Compile-time & runtime omission |
+
+### 13.7 Test Coverage & Accessibility Verification
+
+The complete test suite contains **68 passing tests** across **7 test suites**:
+- `parity.test.ts`: 100% key and token parity across `messages/en.json`, `fr.json`, and `ar.json` (3 tests).
+- `contrast.test.ts`: WCAG 2.1 AA luminance contrast validation for all theme tokens (21 tests).
+- `state-machine.test.ts`: Workflow transitions, blind copy gating, and revision increments (9 tests).
+- `mock-extraction.test.ts`: AI metadata extraction parsing and failure handling (2 tests).
+- `blindness.test.ts`: Double-blind compile-time and runtime field omission (3 tests).
+- `portal-f2.test.tsx`: Author portal, reviewer workflow, and accessibility (12 tests).
+- `portal-f3.test.tsx`: Editor dashboard, state machine guards, COI defenses, issue builder, admin governance, and `vitest-axe` accessibility (18 tests).
+
+For detailed operational endpoint mappings, RLS policies, and backend implementation packages, consult [docs/INTEGRATION_MAP.md](file:///c:/Users/User/Documents/projects/journal-platform/docs/INTEGRATION_MAP.md).
+
+

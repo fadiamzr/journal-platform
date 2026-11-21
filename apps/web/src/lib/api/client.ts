@@ -1,28 +1,59 @@
 import type {
+  ActivityEvent,
+  AdminStats,
   Article,
+  AuditEntry,
   Author,
   AuthorFeedbackView,
+  ChecklistItem,
   ConflictReport,
   DueDateExtensionRequest,
+  EditorDashboardStats,
+  EditorNote,
+  EditorReviewView,
+  EditorSubmissionView,
+  EmailTemplate,
   ExtractionResult,
   Issue,
   JournalSettings,
   Keywords,
   Locale,
   MultilingualText,
+  NeedsAttentionItem,
   Notification,
   Recommendation,
   Review,
   ReviewAssignment,
   ReviewScores,
+  ReviewerCandidate,
   ReviewerSubmissionView,
   Role,
   Submission,
   User,
+  UserActivity,
   UserProfileUpdate,
 } from "@/lib/domain/types";
 
-export type { ConflictReport, DueDateExtensionRequest, ExtractionResult, JournalSettings, Notification, UserProfileUpdate };
+export type {
+  ActivityEvent,
+  AdminStats,
+  AuditEntry,
+  ChecklistItem,
+  ConflictReport,
+  DueDateExtensionRequest,
+  EditorDashboardStats,
+  EditorNote,
+  EditorReviewView,
+  EditorSubmissionView,
+  EmailTemplate,
+  ExtractionResult,
+  JournalSettings,
+  NeedsAttentionItem,
+  Notification,
+  ReviewerCandidate,
+  UserActivity,
+  UserProfileUpdate,
+};
 
 export class ApiError extends Error {
   constructor(
@@ -137,30 +168,54 @@ export interface ApiClient {
   ): Promise<Review>;
 
   // ── Editor Portal Operations ─────────────────────────────────────────────────
+  getEditorDashboardStats(): Promise<EditorDashboardStats>;
+  getAttentionList(): Promise<NeedsAttentionItem[]>;
+  getEditorActivity(): Promise<ActivityEvent[]>;
   listPipeline(): Promise<Submission[]>;
+  listEditorSubmissions(filters?: { status?: string; search?: string }): Promise<EditorSubmissionView[]>;
   getSubmissionAdmin(id: string): Promise<Submission | null>;
   verifyBlindCopy(submissionId: string, round: number): Promise<Submission>;
   rejectBlindCopy(submissionId: string, round: number, note: string): Promise<Submission>;
+  deskReject(submissionId: string, reason: string): Promise<Submission>;
   startReview(submissionId: string): Promise<Submission>;
-  listReviewerCandidates(): Promise<User[]>;
+  listReviewerCandidates(submissionId?: string): Promise<ReviewerCandidate[]>;
   assignReviewer(submissionId: string, round: number, reviewerId: string): Promise<ReviewAssignment>;
-  getReviews(submissionId: string, round: number): Promise<Review[]>;
+  sendReminder(assignmentId: string): Promise<void>;
+  extendDeadline(assignmentId: string, newDate: string): Promise<ReviewAssignment>;
+  removeAssignment(assignmentId: string): Promise<void>;
+  getReviews(submissionId: string, round?: number): Promise<Review[]>;
+  getEditorReviews(submissionId: string, round?: number): Promise<EditorReviewView[]>;
   decide(
     submissionId: string,
     decision: "accepted" | "revisions_requested" | "rejected",
     decisionNote: string
   ): Promise<Submission>;
+  addEditorNote(submissionId: string, content: string): Promise<EditorNote>;
+  getEditorNotes(submissionId: string): Promise<EditorNote[]>;
+  deleteEditorNote(noteId: string): Promise<void>;
+
+  // ── Issues & Publishing ──────────────────────────────────────────────────────
   listIssuesAdmin(): Promise<Issue[]>;
   createIssue(payload: { volume: number; number: number; year: number; title?: MultilingualText }): Promise<Issue>;
   addToIssue(issueId: string, submissionId: string): Promise<void>;
   removeFromIssue(issueId: string, submissionId: string): Promise<void>;
   reorderIssue(issueId: string, orderedArticleIds: string[]): Promise<void>;
   publishIssue(issueId: string): Promise<Issue>;
+  getPublishChecklist(issueId: string): Promise<ChecklistItem[]>;
+  updateArticleMetadata(issueId: string, articleId: string, metadata: { doi?: string; order?: number }): Promise<void>;
 
   // ── Admin Operations ─────────────────────────────────────────────────────────
+  getAdminStats(): Promise<AdminStats>;
   listUsers(): Promise<User[]>;
   setUserRole(userId: string, role: Role): Promise<User>;
   inviteUser(payload: { email: string; fullName: string; role: Role }): Promise<User>;
+  deactivateUser(userId: string): Promise<void>;
+  reactivateUser(userId: string): Promise<void>;
+  getUserActivity(userId: string): Promise<UserActivity>;
   getSettings(): Promise<JournalSettings>;
   updateSettings(settings: Partial<JournalSettings>): Promise<JournalSettings>;
+  getAuditLog(filters?: { actorId?: string; action?: string }): Promise<AuditEntry[]>;
+  getEmailTemplates(): Promise<EmailTemplate[]>;
+  updateEmailTemplate(id: string, payload: Partial<EmailTemplate>): Promise<EmailTemplate>;
+  resetDemoData(): Promise<void>;
 }

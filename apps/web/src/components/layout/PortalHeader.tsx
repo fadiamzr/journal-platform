@@ -161,12 +161,71 @@ export function PortalHeader() {
     },
   ];
 
+  const editorLinks = [
+    {
+      href: "/editor",
+      label: tNav("editorDashboard"),
+      isActive: pathname === "/editor",
+    },
+    {
+      href: "/editor/pipeline",
+      label: tNav("editorPipeline"),
+      isActive:
+        pathname === "/editor/pipeline" ||
+        (pathname.startsWith("/editor/") &&
+          !pathname.startsWith("/editor/issues") &&
+          !pathname.startsWith("/editor/reviewers")),
+    },
+    {
+      href: "/editor/issues",
+      label: tNav("editorIssues"),
+      isActive: pathname.startsWith("/editor/issues"),
+    },
+    {
+      href: "/editor/reviewers",
+      label: tNav("editorReviewers"),
+      isActive: pathname.startsWith("/editor/reviewers"),
+    },
+  ];
+
+  const adminLinks = [
+    {
+      href: "/admin",
+      label: tNav("adminOverview"),
+      isActive: pathname === "/admin",
+    },
+    {
+      href: "/admin/users",
+      label: tNav("adminUsers"),
+      isActive: pathname.startsWith("/admin/users"),
+    },
+    {
+      href: "/admin/settings",
+      label: tNav("adminSettings"),
+      isActive: pathname.startsWith("/admin/settings"),
+    },
+    {
+      href: "/admin/audit",
+      label: tNav("adminAudit"),
+      isActive: pathname.startsWith("/admin/audit"),
+    },
+    {
+      href: "/editor",
+      label: tNav("editorPortal"),
+      isActive: pathname.startsWith("/editor"),
+    },
+  ];
+
   const currentRole = user?.role;
   const navLinks =
     currentRole === "author"
       ? authorLinks
       : currentRole === "reviewer"
       ? reviewerLinks
+      : currentRole === "editor"
+      ? editorLinks
+      : currentRole === "admin"
+      ? adminLinks
       : [];
 
   return (
@@ -343,6 +402,10 @@ export function PortalHeader() {
                     const profilePath =
                       user.role === "reviewer"
                         ? "/reviewer/profile"
+                        : user.role === "admin"
+                        ? "/admin/settings"
+                        : user.role === "editor"
+                        ? "/editor"
                         : "/author/profile";
                     router.push(profilePath);
                   }}
@@ -352,6 +415,10 @@ export function PortalHeader() {
                   <span>
                     {user.role === "reviewer"
                       ? tNav("reviewerProfile")
+                      : user.role === "admin"
+                      ? tNav("adminSettings")
+                      : user.role === "editor"
+                      ? tNav("editorDashboard")
                       : tNav("authorProfile")}
                   </span>
                 </DropdownMenuItem>
