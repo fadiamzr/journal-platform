@@ -195,32 +195,41 @@ Switching from mock mode to the real backend requires only one environment varia
 NEXT_PUBLIC_API_MODE=live
 ```
 
-When set to `live`, `src/lib/api/index.ts` automatically instantiates `liveApiClient`. The table below details the corresponding backend endpoints:
+When set to `live`, `src/lib/api/index.ts` automatically instantiates `liveApiClient`. The table below details the corresponding backend endpoints and direct Supabase calls:
+
+> [!IMPORTANT]
+> Auth (register, sign-in, sign-out) goes **directly to Supabase Auth** — no backend proxy. The app role is in the **top-level JWT claim `user_role`**, not in `user_metadata` or `app_metadata`. Read it by decoding the access token or by calling `GET /me`. Bucket names are `manuscripts` and `manuscripts-anonymized` (not `manuscripts-source`, `manuscripts-original`, or `manuscripts-raw`). Extraction poll path is `GET /submissions/{id}/extraction` (not `/extract/status`).
 
 | `ApiClient` Method | FastAPI / Supabase Route | Auth Role |
 |---|---|---|
-| `listIssues()` | `GET /api/v1/issues` | Public |
-| `getIssue(id)` | `GET /api/v1/issues/{id}` | Public |
-| `listArticles(filters)` | `GET /api/v1/articles` | Public |
-| `getArticle(id)` | `GET /api/v1/articles/{id}` | Public |
-| `searchArticles(params)` | `GET /api/v1/articles/search` | Public |
-| `signIn(credentials)` | Supabase `auth.signInWithPassword` | Public |
-| `register(payload)` | Supabase `auth.signUp` | Public |
-| `signOut()` | Supabase `auth.signOut` | Authenticated |
-| `listMySubmissions()` | `GET /api/v1/submissions/mine` | Author |
-| `createDraft(payload)` | `POST /api/v1/submissions` | Author |
-| `uploadManuscript(id, file)` | Storage `manuscripts-raw/{id}/...` | Author |
-| `uploadBlindCopy(id, file)` | Storage `manuscripts-anonymized/{id}/...` | Author |
-| `runExtraction(id)` | `POST /api/v1/extraction/extract/{id}` | Author / Editor |
-| `submit(id)` | `POST /api/v1/submissions/{id}/submit` | Author |
-| `listAssignments()` | `GET /api/v1/reviewer/assignments` | Reviewer |
-| `respondToInvitation(id, accept)` | `POST /api/v1/reviewer/assignments/{id}/respond` | Reviewer |
-| `submitReview(id, payload)` | `POST /api/v1/reviewer/assignments/{id}/submit` | Reviewer |
-| `listPipeline()` | `GET /api/v1/editor/submissions` | Editor |
-| `verifyBlindCopy(id, ok)` | `POST /api/v1/editor/submissions/{id}/blind-copy` | Editor |
-| `decide(id, decision)` | `POST /api/v1/editor/submissions/{id}/decide` | Editor |
-| `createIssue(payload)` | `POST /api/v1/admin/issues` | Admin |
-| `publishIssue(id)` | `POST /api/v1/admin/issues/{id}/publish` | Admin |
+| `listIssues()` | `GET /issues/published` (or Supabase `published_issues` view) | Public |
+| `getIssue(id)` | `GET /issues/{id}` (or Supabase `published_articles` view) | Public |
+| `listArticles(filters)` | `GET /articles` (or Supabase `published_articles` view) | Public |
+| `getArticle(id)` | `GET /articles/{id}` (or Supabase `published_articles` view) | Public |
+| `searchArticles(params)` | `GET /articles/search` | Public |
+| `signIn(credentials)` | Supabase `auth.signInWithPassword` (direct — no backend proxy) | Public |
+| `register(payload)` | Supabase `auth.signUp` (direct — no backend proxy) | Public |
+| `signOut()` | Supabase `auth.signOut` (direct) | Authenticated |
+| `getCurrentUser()` | `GET /me` | Authenticated |
+| `listMySubmissions()` | `GET /submissions` (RLS filters to author's own) | Author |
+| `getSubmission(id)` | `GET /submissions/{id}` | Author / Editor / Admin |
+| `createDraft(payload)` | `POST /submissions` | Author |
+| `uploadManuscript(id, file)` | `POST /submissions/{id}/manuscript` → `manuscripts` bucket (`{author_id}/{submission_id}/v{round}.pdf`) | Author |
+| `uploadBlindCopy(id, file)` | `POST /submissions/{id}/blind-copy` → `manuscripts-anonymized` bucket (`{submission_id}/v{round}.pdf`, written by backend) | Author |
+| `getFileUrl(id, kind)` | `GET /submissions/{id}/files/{kind}` (300-s signed URL; `kind` = `manuscript` or `blind-copy`) | Owner / Editor / Reviewer (blind-copy only after verification) |
+| `startExtraction(id)` | `POST /submissions/{id}/extract` | Author / Editor |
+| `getExtractionStatus(id)` | `GET /submissions/{id}/extraction` | Author / Editor |
+| `submit(id)` | `POST /submissions/{id}/submit` | Author |
+| `verifyBlindCopy(id)` | `POST /submissions/{id}/blind-copy/verify` | Editor |
+| `rejectBlindCopy(id)` | `POST /submissions/{id}/blind-copy/reject` | Editor |
+| `startReview(id)` | `POST /submissions/{id}/start-review` | Editor |
+| `listAssignments()` | `GET /reviewer/assignments` (via `reviewer_submissions` view) | Reviewer |
+| `respondToInvitation(id, accept)` | `POST /reviewer/assignments/{id}/respond` | Reviewer |
+| `submitReview(id, payload)` | `POST /reviewer/assignments/{id}/review` | Reviewer |
+| `listEditorSubmissions()` | `GET /editor/submissions` | Editor |
+| `decide(id, decision)` | `POST /submissions/{id}/decide` | Editor |
+| `createIssue(payload)` | `POST /editor/issues` | Editor / Admin |
+| `publishIssue(id)` | `POST /editor/issues/{id}/publish` | Editor / Admin |
 
 ---
 
@@ -552,7 +561,7 @@ graph TD
    - **Two-Pane Layout**: Left pane displays unscheduled accepted submissions; right pane displays the active Table of Contents (ToC).
    - **Accessible Drag-and-Drop (`@dnd-kit`)**: Built with `@dnd-kit/core`, `@dnd-kit/sortable`, and `@dnd-kit/utilities`. Supports mouse pointer dragging, touch, and complete keyboard accessibility (`Space`/`Enter` to pick up, `ArrowUp`/`ArrowDown` to shift positions). Includes live screen-reader announcements (`aria-live="polite"`).
    - **Pre-Publication Checklist (`PublishChecklist`)**: Validates 4 mandatory conditions before publishing (minimum 1 article, metadata configured, issue title present, DOI prefix configured). Provides deep-link fix shortcuts.
-   - **Atomic Publication**: Confirmed via destructive modal. Atomically assigns sequential DOIs (`10.5555/journal.YYYY.VV.NN.XXX`), updates publication timestamp, marks all submissions as `published`, generates public article records, and refreshes the public issue archive.
+   - **Atomic Publication**: Confirmed via destructive modal. Updates publication timestamp, marks all submissions as `published`, copies final PDFs to the `published` bucket, and refreshes the public issue archive. **DOI is a plain text field typed by editors (`submissions.doi`); there is no automatic DOI minting or sequential assignment.** The mock layer simulates DOI generation for demo purposes only.
 
 ### 13.4 Admin Portal (`/admin`)
 
