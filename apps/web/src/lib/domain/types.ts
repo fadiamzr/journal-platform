@@ -285,6 +285,8 @@ export interface EditorSubmissionView extends Submission {
   pendingReviewCount: number;
   daysInCurrentStatus: number;
   isOverdue: boolean;
+  /** True when the viewing editor/admin authored this submission (conflict of interest). */
+  isOwnSubmission?: boolean;
 }
 
 export interface EditorDashboardStats {

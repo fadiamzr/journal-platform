@@ -55,6 +55,8 @@ export interface BackendStatusEvent {
 
 export interface BackendSubmissionSummary {
   id: string;
+  /** Only present for the owner and for editors/admins; null otherwise. */
+  author_id?: string | null;
   status: string;
   manuscript_language: string;
   title?: Record<string, string | null | undefined> | null;
@@ -66,7 +68,6 @@ export interface BackendSubmissionSummary {
 }
 
 export interface BackendSubmissionDetail extends BackendSubmissionSummary {
-  author_id?: string | null;
   extraction_status?: string | null;
   authors?: BackendAuthor[];
   versions?: BackendVersionInfo[];
@@ -242,7 +243,7 @@ export function adaptStatusHistoryFromBackend(
 export function adaptSubmissionSummaryFromBackend(raw: BackendSubmissionSummary): Submission {
   return {
     id: String(raw.id),
-    authorId: "",
+    authorId: raw.author_id || "",
     status: normalizeSubmissionStatus(raw.status),
     manuscriptLanguage: normalizeLocale(raw.manuscript_language),
     title: normalizeMultilingualText(raw.title),

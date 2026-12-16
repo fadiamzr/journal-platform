@@ -143,6 +143,8 @@ export const liveApiClient: ApiClient = {
   // ── Author Portal Operations ─────────────────────────────────────────────────
   async listMySubmissions(filters) {
     const params = new URLSearchParams();
+    // Always scope to the caller's own submissions, even for editors/admins.
+    params.set("mine", "true");
     if (filters?.status && filters.status !== "all") {
       params.set("status", filters.status);
     }
@@ -152,9 +154,8 @@ export const liveApiClient: ApiClient = {
     if (filters?.offset !== undefined) {
       params.set("offset", String(filters.offset));
     }
-    const qs = params.toString();
     const rows = await liveFetchJson<BackendSubmissionSummary[]>(
-      `/submissions${qs ? `?${qs}` : ""}`
+      `/submissions?${params.toString()}`
     );
     return rows.map(adaptSubmissionSummaryFromBackend);
   },

@@ -84,6 +84,9 @@ class FakeUserClient(SupabaseUserClient):
             if params and "status" in params:
                 st = params["status"].replace("eq.", "")
                 results = [s for s in results if s["status"] == st]
+            if params and "author_id" in params:
+                aid = params["author_id"].replace("eq.", "")
+                results = [s for s in results if s["author_id"] == aid]
             return results
 
         if table == "submission_authors":
@@ -779,3 +782,152 @@ async def test_log_capture_never_contains_tokens_or_file_bytes(api_client, token
     assert raw_token not in logged_text
     # Assert file payload is not in log
     assert "UNMISTAKABLE_SECRET_BINARY_PAYLOAD_FOR_TEST" not in logged_text
+
+
+# ---------------------------------------------------------------------------
+# author_id visibility and ?mine filter (Package 0)
+# ---------------------------------------------------------------------------
+
+
+async def _create_draft(client, token: str, lang: str = "en") -> str:
+    resp = await client.post(
+        "/submissions",
+        json={"manuscript_language": lang},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 201
+    return resp.json()["id"]
+
+
+async def _list(client, token: str, query: str = "") -> list[dict[str, Any]]:
+    resp = await client.get(
+        f"/submissions{query}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+@pytest.mark.asyncio
+async def test_summary_author_id_visible_to_owner_editor_and_admin(api_client, token_builder):
+    client, _, _ = api_client
+    author_id = str(uuid.uuid4())
+    author_token = token_builder(sub=author_id, user_role="author")
+    editor_token = token_builder(sub=str(uuid.uuid4()), user_role="editor")
+    admin_token = token_builder(sub=str(uuid.uuid4()), user_role="admin")
+
+    # Owner: create response and list both carry their own author_id
+    create_resp = await client.post(
+        "/submissions",
+        json={"manuscript_language": "en"},
+        headers={"Authorization": f"Bearer {author_token}"},
+    )
+    assert create_resp.json()["author_id"] == author_id
+    sub_id = create_resp.json()["id"]
+
+    own = {s["id"]: s for s in await _list(client, author_token)}
+    assert own[sub_id]["author_id"] == author_id
+
+    # Owner: metadata update response carries author_id
+    meta = await client.put(
+        f"/submissions/{sub_id}/metadata",
+        json={"title": {"en": "A title"}},
+        headers={"Authorization": f"Bearer {author_token}"},
+    )
+    assert meta.status_code == 200
+    assert meta.json()["author_id"] == author_id
+
+    # Editor and admin see the author_id of other people's submissions
+    for token in (editor_token, admin_token):
+        rows = {s["id"]: s for s in await _list(client, token)}
+        assert rows[sub_id]["author_id"] == author_id
+
+
+@pytest.mark.asyncio
+async def test_summary_author_id_hidden_from_anyone_else(api_client, token_builder, monkeypatch):
+    """Even if a foreign row reached a non-privileged caller, author_id must be None."""
+    client, backend, _ = api_client
+    owner_id = str(uuid.uuid4())
+    owner_token = token_builder(sub=owner_id, user_role="author")
+    sub_id = await _create_draft(client, owner_token)
+
+    # Simulate the row reaching another caller (bypassing the fake's RLS) to prove
+    # the API itself masks author_id rather than relying only on RLS.
+    async def leaky_select(self, table, params=None, headers=None):
+        if table == "submissions":
+            return list(backend.submissions.values())
+        return []
+
+    monkeypatch.setattr(FakeUserClient, "select", leaky_select)
+
+    for role in ("author", "reviewer", None):
+        other_token = token_builder(sub=str(uuid.uuid4()), user_role=role)
+        rows = {s["id"]: s for s in await _list(client, other_token)}
+        assert rows[sub_id]["author_id"] is None, role
+
+
+def test_summary_helper_masks_author_id():
+    from app.api.routes.submissions import _summary_from_row
+    from app.core.security import AuthenticatedUser
+
+    owner_id = str(uuid.uuid4())
+    row = {
+        "id": str(uuid.uuid4()),
+        "author_id": owner_id,
+        "status": "draft",
+        "manuscript_language": "en",
+        "title": {},
+        "abstract": {},
+        "keywords": {},
+        "current_round": 1,
+        "created_at": "2026-10-29T10:00:00Z",
+        "updated_at": "2026-10-29T10:00:00Z",
+    }
+
+    def user(uid: str, role: Role | None) -> AuthenticatedUser:
+        return AuthenticatedUser(user_id=uid, email=None, user_role=role, raw_claims={}, token="t")
+
+    assert _summary_from_row(row, user(owner_id, Role.AUTHOR)).author_id == owner_id
+    assert _summary_from_row(row, user(str(uuid.uuid4()), Role.EDITOR)).author_id == owner_id
+    assert _summary_from_row(row, user(str(uuid.uuid4()), Role.ADMIN)).author_id == owner_id
+    for role in (Role.AUTHOR, Role.REVIEWER, None):
+        assert _summary_from_row(row, user(str(uuid.uuid4()), role)).author_id is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role", ["author", "editor", "admin"])
+async def test_mine_true_filters_to_callers_own_submissions(api_client, token_builder, role):
+    client, _, _ = api_client
+    caller_id = str(uuid.uuid4())
+    caller_token = token_builder(sub=caller_id, user_role=role)
+    other_token = token_builder(sub=str(uuid.uuid4()), user_role="author")
+
+    own_id = await _create_draft(client, caller_token)
+    other_id = await _create_draft(client, other_token)
+
+    rows = await _list(client, caller_token, "?mine=true")
+    ids = [s["id"] for s in rows]
+    assert ids == [own_id]
+    assert other_id not in ids
+    assert all(s["author_id"] == caller_id for s in rows)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", ["", "?mine=false"])
+@pytest.mark.parametrize("role", ["author", "editor", "admin"])
+async def test_mine_missing_or_false_keeps_current_behavior(api_client, token_builder, role, query):
+    client, _, _ = api_client
+    caller_token = token_builder(sub=str(uuid.uuid4()), user_role=role)
+    other_token = token_builder(sub=str(uuid.uuid4()), user_role="author")
+
+    own_id = await _create_draft(client, caller_token)
+    other_id = await _create_draft(client, other_token)
+
+    ids = {s["id"] for s in await _list(client, caller_token, query)}
+    assert own_id in ids
+    if role == "author":
+        # Authors only ever see their own submissions (RLS)
+        assert other_id not in ids
+    else:
+        # Editors and admins still see everything
+        assert other_id in ids

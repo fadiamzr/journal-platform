@@ -3,7 +3,8 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { useTranslations } from "next-intl";
-import { api } from "@/lib/api";
+import { api, isOperationAvailable } from "@/lib/api";
+import { useSession } from "@/lib/auth/session-context";
 import type { EditorSubmissionView } from "@/lib/domain/types";
 import { PipelineBoard } from "@/components/editor/PipelineBoard";
 import { toast } from "sonner";
@@ -14,6 +15,8 @@ export default function EditorPipelinePage() {
   const t = useTranslations("editorPipeline");
   const tCommon = useTranslations("common");
 
+  const { user } = useSession();
+  const userId = user?.id;
   const [submissions, setSubmissions] = useState<EditorSubmissionView[]>([]);
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -29,13 +32,18 @@ export default function EditorPipelinePage() {
         status: activeFilter !== "all" ? activeFilter : undefined,
         search: searchQuery.trim() || undefined,
       });
-      setSubmissions(data);
+      setSubmissions(
+        data.map((s) => ({
+          ...s,
+          isOwnSubmission: Boolean(userId && s.authorId === userId),
+        }))
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load pipeline");
     } finally {
       setIsLoading(false);
     }
-  }, [activeFilter, searchQuery]);
+  }, [activeFilter, searchQuery, userId]);
 
   useEffect(() => {
     loadSubmissions();
@@ -126,7 +134,7 @@ export default function EditorPipelinePage() {
           onViewModeChange={setViewMode}
           onVerify={handleVerify}
           onStartReview={handleStartReview}
-          onDeskReject={handleDeskReject}
+          onDeskReject={isOperationAvailable("deskReject") ? handleDeskReject : undefined}
         />
       </div>
     </PortalLayout>

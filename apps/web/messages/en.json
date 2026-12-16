@@ -685,7 +685,8 @@
     "verifyBlind": "Verify Blind Copy",
     "startReview": "Start Peer Review",
     "assignReviewer": "Assign Reviewer",
-    "makeDecision": "Record Decision"
+    "makeDecision": "Record Decision",
+    "ownSubmissionBadge": "Your submission (conflict of interest)"
   },
   "editorSubmission": {
     "tabOverview": "Overview",

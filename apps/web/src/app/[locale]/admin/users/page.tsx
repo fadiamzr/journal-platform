@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PortalLayout } from "@/components/layout/PortalLayout";
@@ -7,7 +8,7 @@ import { UsersTable } from "@/components/admin/UsersTable";
 import { api } from "@/lib/api";
 import { User } from "@/lib/domain/types";
 
-export default function AdminUsersPage() {
+function AdminUsersPageContent() {
   const t = useTranslations("adminPortal");
   const [users, setUsers] = useState<User[]>([]);
 
@@ -45,5 +46,13 @@ export default function AdminUsersPage() {
         <UsersTable initialUsers={users} onRefresh={fetchUsers} />
       </div>
     </PortalLayout>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <LiveGate operation="listUsers" allowedRoles={["admin"]}>
+      <AdminUsersPageContent />
+    </LiveGate>
   );
 }

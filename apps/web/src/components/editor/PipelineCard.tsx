@@ -54,6 +54,8 @@ export function PipelineCard({
     (v) => v.round === submission.currentRound
   );
   const isBlindVerified = currentVersion?.blindCopyVerified ?? false;
+  // Editors/admins cannot act on submissions they authored.
+  const canAct = !submission.isOwnSubmission;
   const primaryAuthor = submission.authors[0]?.fullName || "Unknown Author";
 
   return (
@@ -87,7 +89,7 @@ export function PipelineCard({
               <span>{t("quickView")}</span>
             </DropdownMenuItem>
 
-            {submission.status === "submitted" && !isBlindVerified && onVerify && (
+            {canAct && submission.status === "submitted" && !isBlindVerified && onVerify && (
               <DropdownMenuItem
                 onClick={() => onVerify(submission.id, submission.currentRound)}
                 className="cursor-pointer text-accent font-medium"
@@ -97,7 +99,7 @@ export function PipelineCard({
               </DropdownMenuItem>
             )}
 
-            {submission.status === "submitted" && isBlindVerified && onStartReview && (
+            {canAct && submission.status === "submitted" && isBlindVerified && onStartReview && (
               <DropdownMenuItem
                 onClick={() => onStartReview(submission.id)}
                 className="cursor-pointer text-accent font-medium"
@@ -107,7 +109,7 @@ export function PipelineCard({
               </DropdownMenuItem>
             )}
 
-            {submission.status === "submitted" && onDeskReject && (
+            {canAct && submission.status === "submitted" && onDeskReject && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -202,7 +204,14 @@ export function PipelineCard({
           <Clock className="h-3 w-3" strokeWidth={1.5} />
           <span>{t("daysInStatus", { days: submission.daysInCurrentStatus })}</span>
         </span>
-        <StatusBadge status={submission.status} className="text-[10px]" />
+        <span className="flex items-center gap-1.5">
+          {submission.isOwnSubmission && (
+            <span className="text-[10px] font-semibold text-danger bg-danger-bg px-1.5 py-0.5 rounded">
+              {t("ownSubmissionBadge")}
+            </span>
+          )}
+          <StatusBadge status={submission.status} className="text-[10px]" />
+        </span>
       </div>
     </div>
   );

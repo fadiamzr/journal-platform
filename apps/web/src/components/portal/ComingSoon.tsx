@@ -21,6 +21,8 @@ import {
   Clock,
 } from "lucide-react";
 import type { Role } from "@/lib/domain/types";
+import { isLiveMode } from "@/lib/api/capabilities";
+import { ComingSoonLive } from "./ComingSoonLive";
 
 interface ComingSoonProps {
   role: "editor" | "admin" | "reviewer";
@@ -39,12 +41,20 @@ const PERSONAS: Array<{
 ];
 
 export function ComingSoon({ role }: ComingSoonProps) {
+  // Live mode has no demo personas: show the plain "not available yet" panel.
+  if (isLiveMode()) {
+    return <ComingSoonLive />;
+  }
+  return <ComingSoonDemo role={role} />;
+}
+
+function ComingSoonDemo({ role }: ComingSoonProps) {
   const t = useTranslations("portal");
   const tCommon = useTranslations("common");
   const { user, switchPersona } = useSession();
 
   const isEditor = role === "editor";
-const isReviewer = role === "reviewer";
+  const isReviewer = role === "reviewer";
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-4">

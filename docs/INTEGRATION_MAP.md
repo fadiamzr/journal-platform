@@ -3,7 +3,7 @@
 This document provides a comprehensive operational gap analysis bridging the Next.js frontend (`apps/web`) and the FastAPI backend (`apps/api` / Supabase). It catalogs every user-facing operation across all portals (Public, Author, Reviewer, Editor, and Admin), mapping TypeScript domain types to backend endpoints, database RLS policies, and JWT role assertions.
 
 > [!NOTE]
-> **Ground-truth source**: the backend codebase, the existing migrations, and the FastAPI route definitions as of 2026-11. Any conflict between this document and earlier drafts should resolve in favour of this document.
+> **Precedence**: the "Ground truth" section of `CLAUDE.md` wins over this document; where they disagree, fix this document. After that, the backend code, the migrations, and the FastAPI routes are authoritative. For what currently runs live, see `docs/LIVE_MODE.md`.
 
 ---
 
@@ -61,14 +61,14 @@ Columns:
 
 | Operation / Screen | UI Component / Hook | Frontend Data Consumed | Backend Endpoint & Method | Status | Auth & Permissions | DB work needed | Notes & Data Shape Differences |
 |---|---|---|---|---|---|---|---|
-| List Author Submissions | `apps/web/src/app/[locale]/author/page.tsx` | `Submission[]` via `api.listSubmissions()` | `GET /submissions` | `EXISTS` | `author` role (`auth.uid() = author_id`) | none | Backend filters to author's own submissions via RLS. Supports `status`, `limit`, `offset` query params. |
-| Create Draft Submission | `apps/web/src/app/[locale]/author/submit` | `Submission` via `api.createSubmission()` | `POST /submissions` | `EXISTS` | `author` role | none | Creates empty draft with round 1 initialization. |
+| List Author Submissions | `apps/web/src/app/[locale]/author/page.tsx` | `Submission[]` via `api.listSubmissions()` | `GET /submissions` | `EXISTS` | Any authenticated (RLS: own rows for authors, all for editors/admins) | none | Supports `status`, `limit`, `offset`, and `mine=true` (only the caller's own submissions, for every role; used by the author dashboard). Each row carries `author_id`, returned only to the owner and to editors/admins. |
+| Create Draft Submission | `apps/web/src/app/[locale]/author/submit` | `Submission` via `api.createSubmission()` | `POST /submissions` | `EXISTS` | Any authenticated | none | Creates empty draft with round 1 initialization. |
 | Get Submission Detail | `apps/web/src/app/[locale]/author/[id]` | `Submission` via `api.getSubmission(id)` | `GET /submissions/{id}` | `EXISTS` | Owner, Editor, Admin | none | Returns full submission with current-round version data. RLS controls what fields are visible per role. |
-| Update Manuscript Metadata | `MetadataStep.tsx` | `MultilingualText`, `Keywords` via `api.updateMetadata()` | `PUT /submissions/{id}/metadata` | `EXISTS` | `author` (Owner only) | none | Requires submission status `draft` or `revisions_requested`. |
-| Declare Authors List | `AuthorsStep.tsx` | `Author[]` via `api.updateAuthors()` | `PUT /submissions/{id}/authors` | `EXISTS` | `author` (Owner only) | none — stored as rows in `submission_authors` with affiliation joined with `"; "` | Frontend uses an array of objects; backend stores `affiliation` as a single semicolon-joined string. |
-| Upload Manuscript PDF | `FilesStep.tsx` | Multipart File via `api.uploadManuscript()` | `POST /submissions/{id}/manuscript` | `EXISTS` | `author` (Owner only) | none | Stores in Supabase bucket `manuscripts` at path `{author_id}/{submission_id}/v{round}.pdf`. |
-| Upload Blind Copy PDF | `FilesStep.tsx` | Multipart File via `api.uploadBlindCopy()` | `POST /submissions/{id}/blind-copy` | `EXISTS` | `author` (Owner only) | none | Stores in bucket `manuscripts-anonymized` at path `{submission_id}/v{round}.pdf`. Written only by the backend after strip/validation. |
-| Submit Manuscript for Review | `ReviewSubmitStep.tsx` | Submission Status via `api.submitManuscript()` | `POST /submissions/{id}/submit` | `EXISTS` | `author` (Owner only) | none | Validates mandatory declarations and transitions `draft → submitted`. |
+| Update Manuscript Metadata | `MetadataStep.tsx` | `MultilingualText`, `Keywords` via `api.updateMetadata()` | `PUT /submissions/{id}/metadata` | `EXISTS` | Owner, Editor, Admin | none | Requires submission status `draft` or `revisions_requested`. |
+| Declare Authors List | `AuthorsStep.tsx` | `Author[]` via `api.updateAuthors()` | `PUT /submissions/{id}/authors` | `EXISTS` | Owner, Editor, Admin | none — stored as rows in `submission_authors` with affiliation joined with `"; "` | Frontend uses an array of objects; backend stores `affiliation` as a single semicolon-joined string. |
+| Upload Manuscript PDF | `FilesStep.tsx` | Multipart File via `api.uploadManuscript()` | `POST /submissions/{id}/manuscript` | `EXISTS` | Owner, Editor, Admin | none | Stores in Supabase bucket `manuscripts` at path `{author_id}/{submission_id}/v{round}.pdf`. |
+| Upload Blind Copy PDF | `FilesStep.tsx` | Multipart File via `api.uploadBlindCopy()` | `POST /submissions/{id}/blind-copy` | `EXISTS` | Owner, Editor, Admin | none | Stores in bucket `manuscripts-anonymized` at path `{submission_id}/v{round}.pdf`. Written only by the backend after strip/validation. |
+| Submit Manuscript for Review | `ReviewSubmitStep.tsx` | Submission Status via `api.submitManuscript()` | `POST /submissions/{id}/submit` | `EXISTS` | Owner, Editor, Admin | none | Validates required files and metadata and transitions `draft → submitted`, or `revisions_requested → submitted` (requires `response_to_reviewers`; the DB trigger increments the round). |
 
 ---
 
@@ -76,7 +76,7 @@ Columns:
 
 | Operation / Screen | UI Component / Hook | Frontend Data Consumed | Backend Endpoint & Method | Status | Auth & Permissions | DB work needed | Notes & Data Shape Differences |
 |---|---|---|---|---|---|---|---|
-| Download Manuscript or Blind Copy | `FilesStep`, `BlindCopyCheckPanel`, `PdfViewer` | Signed URL via `api.getFileUrl(id, kind)` | `GET /submissions/{id}/files/{kind}` | `EXISTS` | Owner; Editor/Admin for any submission; Reviewer only for verified blind copy | none | Returns a 300-second signed URL. `kind` values: `manuscript` (from `manuscripts` bucket) or `blind-copy` (from `manuscripts-anonymized` bucket). Reviewer access to `blind-copy` requires `anonymized_verified_at IS NOT NULL` on the current round. |
+| Download Manuscript or Blind Copy | `FilesStep`, `BlindCopyCheckPanel`, `PdfViewer` | Signed URL via `api.getFileUrl(id, kind)` | `GET /submissions/{id}/files/{kind}` | `EXISTS` | Owner, Editor, Admin. **Reviewers have no access to this endpoint** | none | Returns a 300-second signed URL. `kind` values: `manuscript` (from `manuscripts` bucket) or `blind-copy` (from `manuscripts-anonymized` bucket). Reviewer access to verified blind copies is Package 1 work (a reviewer-scoped endpoint gated on an accepted/completed assignment and `anonymized_verified_at IS NOT NULL`). |
 
 ---
 
@@ -93,13 +93,13 @@ Columns:
 
 | Operation / Screen | UI Component / Hook | Frontend Data Consumed | Backend Endpoint & Method | Status | Auth & Permissions | DB work needed | Notes & Data Shape Differences |
 |---|---|---|---|---|---|---|---|
-| List Reviewer Assignments | `apps/web/src/app/[locale]/reviewer/page.tsx` | `ReviewAssignment[]` via `api.listAssignments()` | `GET /reviewer/assignments` | `MISSING` | `reviewer` (`auth.uid() = reviewer_id`) | none — query `reviewer_assignments` where `reviewer_id = auth.uid()` | Must strictly omit author identities. Use `reviewer_submissions` view. Filter by `status in ('invited','accepted','completed')`. Note: `cancelled` is **not** a valid enum value. |
-| Get Blind Review Package | `apps/web/src/app/[locale]/reviewer/[id]` | `ReviewerSubmissionView` via `api.getAssignment()` | `GET /reviewer/assignments/{id}` | `MISSING` | `reviewer` (Assigned) | none — use `reviewer_submissions` view | Strict double-blind view: NO `author_id`, NO author names, NO raw manuscript path. File access via signed URL endpoint (kind=`blind-copy`). |
-| Respond to Invitation | `InvitationCard.tsx` | `ReviewAssignment` via `api.respondToInvitation()` | `POST /reviewer/assignments/{id}/respond` | `MISSING` | `reviewer` (Assigned) | none — update `reviewer_assignments.status` to `accepted` or `declined` | Accepts or declines assignment. Valid status transitions: `invited → accepted` or `invited → declined`. Note: there is no `cancelled` status in the enum. |
-| Save Review Draft | `ReviewForm.tsx` | `ReviewScores`, comments via `api.saveReviewDraft()` | `PUT /reviewer/assignments/{id}/review/draft` | `MISSING` | `reviewer` (Accepted) | none — upsert into `reviews` table without setting `submitted_at` | Persists in-progress rubric scores and draft comments without submitting. |
-| Submit Completed Review | `ReviewForm.tsx` | `Review` via `api.submitReview()` | `POST /reviewer/assignments/{id}/review` | `MISSING` | `reviewer` (Accepted) | none — set `reviews.submitted_at`; update `reviewer_assignments.status = 'completed'` | Validates scores (5 categories) and comments (`comments_to_author`, `confidential_comments_to_editor`), locks assignment to `completed`, notifies editor. `recommendation` column holds the recommendation value. |
-| Request Due Date Extension | `RequestExtensionDialog.tsx` | `DueDateExtensionRequest` via `api.requestExtension()` | `POST /reviewer/assignments/{id}/extend-request` | `MISSING` | `reviewer` (Accepted) | migration: add extension request table or columns | Submits requested date and reason for editorial review. No DB table for this yet. |
-| Report Conflict of Interest | `ConflictReportDialog.tsx` | `ConflictReport` via `api.reportConflict()` | `POST /reviewer/assignments/{id}/report-conflict` | `MISSING` | `reviewer` (Assigned) | migration: add conflict_reports table | Recuses reviewer and **does not** use `cancelled` (not a valid status). Backend should mark assignment `declined` or use a separate conflict_reports table, then notify editor. |
+| List Reviewer Assignments | `apps/web/src/app/[locale]/reviewer/page.tsx` | `ReviewAssignment[]` via `api.listAssignments()` | `GET /reviewer/assignments` | `MISSING` | Any authenticated user with assignments (`auth.uid() = reviewer_id`; **not** gated on the `reviewer` role) | none — query `reviewer_assignments` where `reviewer_id = auth.uid()` | Must strictly omit author identities. Use `reviewer_submissions` view. Filter by `status in ('invited','accepted','completed')`. Note: `cancelled` is **not** a valid enum value. |
+| Get Blind Review Package | `apps/web/src/app/[locale]/reviewer/[id]` | `ReviewerSubmissionView` via `api.getAssignment()` | `GET /reviewer/assignments/{id}` | `MISSING` | Assigned reviewer (any role) | none — use `reviewer_submissions` view | Strict double-blind view: NO `author_id`, NO author names, NO raw manuscript path. File access via a new reviewer-scoped signed URL endpoint (the existing `/files/{kind}` endpoint excludes reviewers). |
+| Respond to Invitation | `InvitationCard.tsx` | `ReviewAssignment` via `api.respondToInvitation()` | `POST /reviewer/assignments/{id}/respond` | `MISSING` | Assigned reviewer (any role) | none — update `reviewer_assignments.status` to `accepted` or `declined` | Accepts or declines assignment. Valid status transitions: `invited → accepted` or `invited → declined`. Note: there is no `cancelled` status in the enum. |
+| Save Review Draft | `ReviewForm.tsx` | `ReviewScores`, comments via `api.saveReviewDraft()` | `PUT /reviewer/assignments/{id}/review/draft` | `MISSING` | Assigned reviewer, accepted (any role) | none — upsert into `reviews` table without setting `submitted_at` | Persists in-progress rubric scores and draft comments without submitting. |
+| Submit Completed Review | `ReviewForm.tsx` | `Review` via `api.submitReview()` | `POST /reviewer/assignments/{id}/review` | `MISSING` | Assigned reviewer, accepted (any role) | none — set `reviews.submitted_at`; update `reviewer_assignments.status = 'completed'` | Validates scores (5 categories) and comments (`comments_to_author`, `confidential_comments_to_editor`), locks assignment to `completed`, notifies editor. `recommendation` column holds the recommendation value. |
+| Request Due Date Extension | `RequestExtensionDialog.tsx` | `DueDateExtensionRequest` via `api.requestExtension()` | `POST /reviewer/assignments/{id}/extend-request` | `MISSING` | Assigned reviewer, accepted (any role) | migration: add extension request table or columns | Submits requested date and reason for editorial review. No DB table for this yet. |
+| Report Conflict of Interest | `ConflictReportDialog.tsx` | `ConflictReport` via `api.reportConflict()` | `POST /reviewer/assignments/{id}/report-conflict` | `MISSING` | Assigned reviewer (any role) | migration: add conflict_reports table | Recuses reviewer and **does not** use `cancelled` (not a valid status). Backend should mark assignment `declined` or use a separate conflict_reports table, then notify editor. |
 
 ---
 
@@ -111,10 +111,10 @@ Columns:
 | Priority Attention Queue | `AttentionList.tsx` | `NeedsAttentionItem[]` via `api.getAttentionList()` | `GET /editor/dashboard/attention` | `MISSING` | `editor`, `admin` | none — query over `submissions` and `reviewer_assignments` | Urgency-sorted list of stalled manuscripts, unassigned submissions, and overdue reviews. |
 | List Pipeline Submissions | `PipelineBoard.tsx` | `EditorSubmissionView[]` via `api.listEditorSubmissions()` | `GET /editor/submissions` | `MISSING` | `editor`, `admin` | none — join `submissions`, `submission_versions`, `reviewer_assignments` | Enriched view with round number, reviewer progress, blind status, and COI indicator. `GET /submissions` with editor/admin role already returns all submissions; this endpoint adds enrichment. |
 | Verify Blind Copy | `BlindCopyCheckPanel.tsx` | `Submission` via `api.verifyBlindCopy()` | `POST /submissions/{id}/blind-copy/verify` | `EXISTS` | `editor`, `admin` (No COI) | none — sets `submission_versions.anonymized_verified_at` and `anonymized_verified_by` | Marks blind copy verified on current round. Backend checks caller COI. |
-| Reject Blind Copy (Triage Return) | `BlindCopyCheckPanel.tsx` | `Submission` via `api.rejectBlindCopy()` | `POST /submissions/{id}/blind-copy/reject` | `EXISTS` | `editor`, `admin` (No COI) | none — sets `submission_versions.review_note` | Returns note to author requesting anonymization fix. |
+| Reject Blind Copy (Triage Return) | `BlindCopyCheckPanel.tsx` | `Submission` via `api.rejectBlindCopy()` | `POST /submissions/{id}/blind-copy/reject` | `EXISTS` | `editor`, `admin` (No COI) | none — sets `submission_versions.anonymized_review_note` and clears `anonymized_verified_at` / `anonymized_verified_by` | Returns note to author requesting anonymization fix (exposed as `review_note` in `GET /submissions/{id}` versions). |
 | Desk Reject Submission | `SubmissionDetailTabs.tsx` | `Submission` via `api.deskReject()` | `POST /submissions/{id}/desk-reject` | `MISSING` | `editor`, `admin` (No COI) | migration: add `decision_note` column to `submissions` or `submission_versions` | Direct transition `submitted → rejected` with editorial letter. Decision note field does not yet exist. |
 | Start Review Round | `SubmissionDetailTabs.tsx` | `Submission` via `api.startReview()` | `POST /submissions/{id}/start-review` | `EXISTS` | `editor`, `admin` (No COI) | none | Requires `anonymized_verified_at IS NOT NULL`; transitions `submitted → in_review`. |
-| Reviewer Pool Candidates | `AssignReviewerDialog.tsx` | `ReviewerCandidate[]` via `api.listReviewerCandidates()` | `GET /editor/reviewers/candidates?subId={id}` | `MISSING` | `editor`, `admin` | none — query `user_profiles` where `role = 'reviewer'`, excluding submission authors and already-assigned reviewers | Filters out authors, co-authors, and reviewers already assigned this round. |
+| Reviewer Pool Candidates | `AssignReviewerDialog.tsx` | `ReviewerCandidate[]` via `api.listReviewerCandidates()` | `GET /editor/reviewers/candidates?subId={id}` | `MISSING` | `editor`, `admin` | none — query `user_profiles` (any role: any user may be invited as reviewer), excluding the submission's author and users already assigned this round | Roles are single-valued, so the pool is not limited to `role = 'reviewer'`. |
 | Assign Reviewer | `AssignReviewerDialog.tsx` | `ReviewAssignment` via `api.assignReviewer()` | `POST /submissions/{id}/assignments` | `MISSING` | `editor`, `admin` (No COI) | none — insert into `reviewer_assignments` with `status = 'invited'` | Creates assignment in `invited` state; sets due date (default 21 days); dispatches invite email. |
 | Record Editorial Decision | `DecisionPanel.tsx` | `Submission` via `api.decide()` | `POST /submissions/{id}/decide` | `MISSING` | `editor`, `admin` (No COI) | migration: add `decision_note` column to `submissions` | Transitions to `accepted`, `revisions_requested`, or `rejected`. Saves decision letter in `decision_note`. |
 | Internal Confidential Notes | `EditorNotesThread.tsx` | `EditorNote[]` via `api.getEditorNotes()` / `addEditorNote()` | `GET/POST /submissions/{id}/notes` | `MISSING` | `editor`, `admin` only | migration: add `editor_notes` table (submission_id, author_id, body, created_at) | Strictly shielded from authors and reviewers via RLS. Table does not yet exist. |
@@ -204,7 +204,7 @@ All API requests must supply a Bearer token issued by Supabase Auth. The databas
    - A reviewer cannot have duplicate active assignments in the same round.
 
 3. **Confidential Editorial Notes** (pending migration):
-   - `editor_notes` (once created): RLS policy allows SELECT/INSERT/DELETE strictly to users with JWT claim `user_role IN ('editor', 'admin')`. Never exposed to author or reviewer tokens.
+   - `editor_notes` (once created): RLS policy allows SELECT/INSERT/DELETE only when `private.is_editor_or_admin()` is true. That helper reads `public.user_profiles.role`, not the JWT claim (the claim is for UI routing and API guards). Never exposed to author or reviewer tokens.
 
 4. **User Deactivation** (pending migration):
    - Until `is_active` exists, deactivation must be done via Supabase Auth admin API (ban user), not via the `user_profiles` table.
@@ -250,7 +250,7 @@ The backend team should deliver missing endpoints in dependency order. Package 0
 **Live-switch checklist** (see Section 5 for the full checklist):
 - [ ] Set `NEXT_PUBLIC_API_MODE=live` in `apps/web/.env.local`
 - [ ] Configure Supabase URL and anon key in `apps/web/.env.local`
-- [ ] Update `apps/web/src/lib/api/live/client.ts` to call real endpoints
+- [x] Live client in `apps/web/src/lib/api/live/` (`index.ts`, `auth.ts`, `http.ts`, `adapters.ts`)
 - [ ] Read `user_role` top-level JWT claim (not `user_metadata.role`)
 - [ ] Bucket path constants: `manuscripts` and `manuscripts-anonymized` (not `manuscripts-source`, `manuscripts-original`, or `manuscripts-raw`)
 - [ ] Extraction poll path: `GET /submissions/{id}/extraction` (not `/extract/status`)
@@ -260,7 +260,7 @@ The backend team should deliver missing endpoints in dependency order. Package 0
 
 ### Package 1: Reviewer Workspace & Double-Blind Endpoints (Urgency: High)
 
-**Goal**: Enable reviewers to log in, view invitations, accept/decline, read blind copies, and submit rubric evaluations.
+**Goal**: Let any invited user (whatever their role) view invitations, accept/decline, read verified blind copies, and submit rubric evaluations. The `/reviewer` portal must not be gated on the `reviewer` role.
 
 **DB migrations needed**: none for core flow; `conflict_reports` table and `extension_requests` table needed for the two ancillary features.
 
@@ -356,13 +356,13 @@ The backend team should deliver missing endpoints in dependency order. Package 0
 
 ## 5. Mock-to-Live Switch Checklist
 
-The following checklist must be completed before the live adapter (`apps/web/src/lib/api/live/client.ts`) is activated:
+The following checklist must be completed before the live adapter (`apps/web/src/lib/api/live/index.ts`) is activated. Setup steps are in `docs/LIVE_MODE.md`:
 
 | # | Checklist Item | Notes |
 |---|---|---|
 | 1 | Set `NEXT_PUBLIC_API_MODE=live` | In `apps/web/.env.local` |
 | 2 | Set Supabase project URL and anon key | In `apps/web/.env.local`; use the publishable anon key (safe for browser) |
-| 3 | Initialize `supabase-js` client in `live/client.ts` | Use `createBrowserClient` from `@supabase/ssr` for Next.js App Router |
+| 3 | Initialize `supabase-js` clients (`lib/supabase/client.ts`, `server.ts`, `middleware.ts`) | Use `createBrowserClient` from `@supabase/ssr` for Next.js App Router |
 | 4 | Auth: call `supabase.auth.signInWithPassword` and `supabase.auth.signUp` directly | No backend proxy for auth |
 | 5 | Read role from **top-level `user_role` JWT claim** | Not `user_metadata.role`, not `app_metadata`; decode from `session.user.user_metadata` is wrong — read from `session.access_token` decoded payload or `GET /me` |
 | 6 | Use `GET /me` to hydrate the `User` object in `SessionProvider` | Fallback to JWT claims for role if `/me` is unavailable |
@@ -372,8 +372,9 @@ The following checklist must be completed before the live adapter (`apps/web/src
 | 10 | Reviewer assignment status values: `invited`, `accepted`, `declined`, `completed` | `cancelled` is **not** a valid status enum value |
 | 11 | DOI field: plain editor-typed text field on `submissions.doi` | No minting, no sequential generation; editors type it manually |
 | 12 | File download: use `GET /submissions/{id}/files/{kind}` for 300-s signed URLs | `kind` = `manuscript` or `blind-copy` |
-| 13 | Public read: use `published_issues`, `published_articles`, `published_article_authors` views | These are readable anonymously via Supabase; no backend endpoint needed until Package 3 |
+| 13 | Public read stays on the **mock catalog** in Package 0 | Public read endpoints are not built yet (Package 3). The `published_*` views exist, but the web app does not read them yet (`publicCatalogApi` in `lib/api/index.ts`) |
 | 14 | Role change takes effect at next sign-in | Inform users to sign out and back in after a role change |
+| 15 | Author dashboard uses `GET /submissions?mine=true` | Editors/admins who also author papers see only their own papers there; the pipeline flags those papers as a conflict of interest |
 
 ---
 
@@ -404,4 +405,4 @@ The following factual errors were present in the previous version of this docume
 **Uncertainties / open questions:**
 - The exact path prefix for published PDFs in the `published` bucket (e.g., `{issue_id}/{submission_id}.pdf` or flat) is not specified in the ground truth; noted as "implementation-defined" above.
 - Whether `GET /submissions` with an editor/admin token already returns enriched fields (round, reviewer count, blind status) or only bare submission data — if the latter, `GET /editor/submissions` must be a separate enriched endpoint.
-- Whether the `review_note` field on `submission_versions` serves as the blind-copy rejection note or is a separate concept — assumed it is the rejection note per the migration name.
+- ~~Whether `review_note` is the blind-copy rejection note~~ Resolved: the column is `submission_versions.anonymized_review_note`, surfaced as `review_note` in the API detail response.

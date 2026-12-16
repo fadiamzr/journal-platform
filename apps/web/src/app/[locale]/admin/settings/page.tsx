@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PortalLayout } from "@/components/layout/PortalLayout";
@@ -19,7 +20,7 @@ const DEFAULT_SETTINGS: JournalSettings = {
   requiredReviewsPerRound: 2,
 };
 
-export default function AdminSettingsPage() {
+function AdminSettingsPageContent() {
   const t = useTranslations("adminPortal");
   const [settings, setSettings] = useState<JournalSettings>(DEFAULT_SETTINGS);
 
@@ -55,5 +56,13 @@ export default function AdminSettingsPage() {
         <JournalSettingsForm initialSettings={settings} />
       </div>
     </PortalLayout>
+  );
+}
+
+export default function AdminSettingsPage() {
+  return (
+    <LiveGate operation="getSettings" allowedRoles={["admin"]}>
+      <AdminSettingsPageContent />
+    </LiveGate>
   );
 }

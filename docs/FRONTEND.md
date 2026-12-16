@@ -188,14 +188,14 @@ Simulates the backend Phase 5 AI metadata extraction service:
 
 ## 6. Mock to Live Backend Swap Guide
 
-Switching from mock mode to the real backend requires only one environment variable:
+Switching from mock mode to the real backend needs the variables below plus the Supabase and API settings described in [docs/LIVE_MODE.md](LIVE_MODE.md), which also lists what is live in Package 0:
 
 ```env
 # apps/web/.env.local
 NEXT_PUBLIC_API_MODE=live
 ```
 
-When set to `live`, `src/lib/api/index.ts` automatically instantiates `liveApiClient`. The table below details the corresponding backend endpoints and direct Supabase calls:
+When set to `live`, `src/lib/api/index.ts` automatically instantiates `liveApiClient` (`src/lib/api/live/`). Operations with no backend yet throw `NotAvailableYetError`; their pages render `ComingSoonLive` via `LiveGate` (see `LIVE_CAPABILITIES`). The table below details the corresponding backend endpoints and direct Supabase calls:
 
 > [!IMPORTANT]
 > Auth (register, sign-in, sign-out) goes **directly to Supabase Auth** — no backend proxy. The app role is in the **top-level JWT claim `user_role`**, not in `user_metadata` or `app_metadata`. Read it by decoding the access token or by calling `GET /me`. Bucket names are `manuscripts` and `manuscripts-anonymized` (not `manuscripts-source`, `manuscripts-original`, or `manuscripts-raw`). Extraction poll path is `GET /submissions/{id}/extraction` (not `/extract/status`).
@@ -211,12 +211,12 @@ When set to `live`, `src/lib/api/index.ts` automatically instantiates `liveApiCl
 | `register(payload)` | Supabase `auth.signUp` (direct — no backend proxy) | Public |
 | `signOut()` | Supabase `auth.signOut` (direct) | Authenticated |
 | `getCurrentUser()` | `GET /me` | Authenticated |
-| `listMySubmissions()` | `GET /submissions` (RLS filters to author's own) | Author |
+| `listMySubmissions()` | `GET /submissions?mine=true` (caller's own submissions, for every role) | Any authenticated |
 | `getSubmission(id)` | `GET /submissions/{id}` | Author / Editor / Admin |
 | `createDraft(payload)` | `POST /submissions` | Author |
 | `uploadManuscript(id, file)` | `POST /submissions/{id}/manuscript` → `manuscripts` bucket (`{author_id}/{submission_id}/v{round}.pdf`) | Author |
 | `uploadBlindCopy(id, file)` | `POST /submissions/{id}/blind-copy` → `manuscripts-anonymized` bucket (`{submission_id}/v{round}.pdf`, written by backend) | Author |
-| `getFileUrl(id, kind)` | `GET /submissions/{id}/files/{kind}` (300-s signed URL; `kind` = `manuscript` or `blind-copy`) | Owner / Editor / Reviewer (blind-copy only after verification) |
+| `getFileUrl(id, kind)` | `GET /submissions/{id}/files/{kind}` (300-s signed URL; `kind` = `manuscript` or `blind-copy`) | Owner / Editor / Admin (reviewers have no access to this endpoint) |
 | `startExtraction(id)` | `POST /submissions/{id}/extract` | Author / Editor |
 | `getExtractionStatus(id)` | `GET /submissions/{id}/extraction` | Author / Editor |
 | `submit(id)` | `POST /submissions/{id}/submit` | Author |

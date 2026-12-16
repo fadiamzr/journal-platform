@@ -13,7 +13,7 @@ export function LiveConfigError() {
       className="rounded-[3px] border border-warning/40 bg-amber-50/70 p-6 text-start space-y-3 max-w-lg mx-auto my-6"
     >
       <div className="flex items-center gap-2 text-amber-900">
-        <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+        <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.5} />
         <h2 className="text-sm font-heading font-semibold">{t("setupErrorTitle")}</h2>
       </div>
       <p className="text-xs text-amber-950/90 font-body leading-relaxed">

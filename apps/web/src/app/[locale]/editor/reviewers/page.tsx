@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useEffect, useState, useCallback } from "react";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { useTranslations } from "next-intl";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Search, CheckCircle, Clock, RefreshCw } from "lucide-react";
 import { stripHonorifics } from "@/lib/utils";
 
-export default function EditorReviewersPage() {
+function EditorReviewersPageContent() {
   const tNav = useTranslations("portalNav");
   const tAssign = useTranslations("assignReviewerDialog");
   const tCommon = useTranslations("common");
@@ -138,5 +139,13 @@ export default function EditorReviewersPage() {
         )}
       </div>
     </PortalLayout>
+  );
+}
+
+export default function EditorReviewersPage() {
+  return (
+    <LiveGate operation="listReviewerCandidates" allowedRoles={["editor", "admin"]}>
+      <EditorReviewersPageContent />
+    </LiveGate>
   );
 }

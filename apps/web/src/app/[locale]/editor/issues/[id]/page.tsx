@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useEffect, useState, useCallback, use } from "react";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { useTranslations } from "next-intl";
@@ -14,7 +15,7 @@ interface EditorIssueDetailPageProps {
   params: Promise<{ id: string; locale: string }>;
 }
 
-export default function EditorIssueDetailPage({
+function EditorIssueDetailPageContent({
   params,
 }: EditorIssueDetailPageProps) {
   const resolvedParams = use(params);
@@ -128,5 +129,13 @@ export default function EditorIssueDetailPage({
         )}
       </div>
     </PortalLayout>
+  );
+}
+
+export default function EditorIssueDetailPage(props: EditorIssueDetailPageProps) {
+  return (
+    <LiveGate operation="listIssuesAdmin" allowedRoles={["editor", "admin"]}>
+      <EditorIssueDetailPageContent {...props} />
+    </LiveGate>
   );
 }

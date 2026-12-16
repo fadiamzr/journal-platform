@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
@@ -18,7 +19,7 @@ import {
   Kanban,
 } from "lucide-react";
 
-export default function AdminOverviewPage() {
+function AdminOverviewPageContent() {
   const t = useTranslations("adminPortal");
   const tCommon = useTranslations("common");
   const locale = useLocale();
@@ -272,5 +273,13 @@ export default function AdminOverviewPage() {
         </div>
       </div>
     </PortalLayout>
+  );
+}
+
+export default function AdminOverviewPage() {
+  return (
+    <LiveGate operation="getAdminStats" allowedRoles={["admin"]}>
+      <AdminOverviewPageContent />
+    </LiveGate>
   );
 }

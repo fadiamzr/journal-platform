@@ -685,7 +685,8 @@
     "verifyBlind": "اعتماد النسخة المعماة",
     "startReview": "بدء التحكيم",
     "assignReviewer": "تعيين محكم",
-    "makeDecision": "تسجيل القرار"
+    "makeDecision": "تسجيل القرار",
+    "ownSubmissionBadge": "تقديمك (تضارب مصالح)"
   },
   "editorSubmission": {
     "tabOverview": "نظرة عامة",
@@ -740,8 +741,7 @@
     "decisionRevisions": "طلب تعديلات",
     "decisionReject": "رفض المقال",
     "decisionLetterLabel": "خطاب القرار التحريري / التوجيهات للباحث",
-    "decisionLetterPlaceholder": "اكتب ملخصاً توجيهياً يستعرض تقارير التحكيم والمتطلبات التحريرية…"
-    ,
+    "decisionLetterPlaceholder": "اكتب ملخصاً توجيهياً يستعرض تقارير التحكيم والمتطلبات التحريرية…",
     "previewLetter": "معاينة خطاب الإخطار",
     "confirmDecisionTitle": "تأكيد تسجيل القرار التحريري",
     "confirmDecisionDesc": "هل أنت متأكد من تسجيل هذا القرار؟ سيتم إرسال إشعار للباحث مباشرة.",

@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useEffect, useState, useCallback } from "react";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { useTranslations } from "next-intl";
@@ -9,7 +10,7 @@ import { IssuesList } from "@/components/editor/IssuesList";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 
-export default function EditorIssuesPage() {
+function EditorIssuesPageContent() {
   const t = useTranslations("editorIssues");
   const tCommon = useTranslations("common");
 
@@ -83,5 +84,13 @@ export default function EditorIssuesPage() {
         )}
       </div>
     </PortalLayout>
+  );
+}
+
+export default function EditorIssuesPage() {
+  return (
+    <LiveGate operation="listIssuesAdmin" allowedRoles={["editor", "admin"]}>
+      <EditorIssuesPageContent />
+    </LiveGate>
   );
 }

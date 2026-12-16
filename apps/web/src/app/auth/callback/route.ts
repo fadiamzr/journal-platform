@@ -14,7 +14,8 @@ function sanitizeLocale(raw?: unknown): AppLocale {
 function sanitizeNextPath(raw: string | null): string | null {
   if (!raw) return null;
   // Prevent open redirects; only allow relative paths starting with single slash.
-  if (!raw.startsWith("/") || raw.startsWith("//")) return null;
+  // Backslashes are rejected too: URL parsing treats "/\\host" like "//host".
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return null;
   return raw;
 }
 

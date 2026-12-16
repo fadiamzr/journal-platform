@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PortalLayout } from "@/components/layout/PortalLayout";
@@ -7,7 +8,7 @@ import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { api } from "@/lib/api";
 import { AuditEntry } from "@/lib/domain/types";
 
-export default function AdminAuditPage() {
+function AdminAuditPageContent() {
   const t = useTranslations("adminPortal");
   const [entries, setEntries] = useState<AuditEntry[]>([]);
 
@@ -43,5 +44,13 @@ export default function AdminAuditPage() {
         <AuditLogTable entries={entries} />
       </div>
     </PortalLayout>
+  );
+}
+
+export default function AdminAuditPage() {
+  return (
+    <LiveGate operation="getAuditLog" allowedRoles={["admin"]}>
+      <AdminAuditPageContent />
+    </LiveGate>
   );
 }

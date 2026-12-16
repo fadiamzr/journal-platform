@@ -80,6 +80,8 @@ export function PipelineTableView({
               (v) => v.round === sub.currentRound
             );
             const isBlindVerified = currentVersion?.blindCopyVerified ?? false;
+            // Editors/admins cannot act on submissions they authored.
+            const canAct = !sub.isOwnSubmission;
             const primaryAuthor = sub.authors[0]?.fullName || "Unknown";
 
             return (
@@ -103,7 +105,14 @@ export function PipelineTableView({
                   </div>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <StatusBadge status={sub.status} className="text-[10px]" />
+                  <span className="flex items-center gap-1.5">
+                    <StatusBadge status={sub.status} className="text-[10px]" />
+                    {sub.isOwnSubmission && (
+                      <span className="text-[10px] font-semibold text-danger bg-danger-bg px-1.5 py-0.5 rounded">
+                        {t("ownSubmissionBadge")}
+                      </span>
+                    )}
+                  </span>
                 </td>
                 <td className="px-4 py-3 font-mono text-[11px] whitespace-nowrap">
                   {t("roundBadge", { round: sub.currentRound })}
@@ -149,7 +158,7 @@ export function PipelineTableView({
                         <span>{t("quickView")}</span>
                       </DropdownMenuItem>
 
-                      {sub.status === "submitted" && !isBlindVerified && onVerify && (
+                      {canAct && sub.status === "submitted" && !isBlindVerified && onVerify && (
                         <DropdownMenuItem
                           onClick={() => onVerify(sub.id, sub.currentRound)}
                           className="cursor-pointer text-accent font-medium"
@@ -159,7 +168,7 @@ export function PipelineTableView({
                         </DropdownMenuItem>
                       )}
 
-                      {sub.status === "submitted" && isBlindVerified && onStartReview && (
+                      {canAct && sub.status === "submitted" && isBlindVerified && onStartReview && (
                         <DropdownMenuItem
                           onClick={() => onStartReview(sub.id)}
                           className="cursor-pointer text-accent font-medium"
@@ -169,7 +178,7 @@ export function PipelineTableView({
                         </DropdownMenuItem>
                       )}
 
-                      {sub.status === "submitted" && onDeskReject && (
+                      {canAct && sub.status === "submitted" && onDeskReject && (
                         <>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem

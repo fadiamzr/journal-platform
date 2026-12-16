@@ -50,6 +50,33 @@ router = APIRouter(prefix="/submissions", tags=["submissions"])
 # ---------------------------------------------------------------------------
 
 
+
+def _caller_may_see_author_id(author_id: Any, user: AuthenticatedUser) -> bool:
+    """author_id is visible only to the submission's own author and to editors/admins."""
+    return str(author_id) == user.user_id or user.user_role in (Role.EDITOR, Role.ADMIN)
+
+
+def _summary_from_row(row: dict[str, Any], user: AuthenticatedUser) -> SubmissionSummary:
+    """Build a SubmissionSummary, masking author_id for anyone but the owner or an editor/admin."""
+    raw_author_id = row.get("author_id")
+    author_id = (
+        str(raw_author_id)
+        if raw_author_id is not None and _caller_may_see_author_id(raw_author_id, user)
+        else None
+    )
+    return SubmissionSummary(
+        id=str(row["id"]),
+        author_id=author_id,
+        status=row["status"],
+        manuscript_language=row["manuscript_language"],
+        title=row.get("title") or {},
+        abstract=row.get("abstract") or {},
+        keywords=row.get("keywords") or {},
+        current_round=row.get("current_round", 1),
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=SubmissionSummary)
 async def create_draft_submission(
     body: CreateSubmissionRequest,
@@ -83,17 +110,7 @@ async def create_draft_submission(
 
     row = rows[0]
     logger.info("Created draft submission %s for author %s", row["id"], user.user_id)
-    return SubmissionSummary(
-        id=str(row["id"]),
-        status=row["status"],
-        manuscript_language=row["manuscript_language"],
-        title=row.get("title") or {},
-        abstract=row.get("abstract") or {},
-        keywords=row.get("keywords") or {},
-        current_round=row.get("current_round", 1),
-        created_at=row["created_at"],
-        updated_at=row["updated_at"],
-    )
+    return _summary_from_row(row, user)
 
 
 @router.get("", response_model=list[SubmissionSummary])
@@ -101,11 +118,15 @@ async def list_submissions(
     status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    mine: bool = Query(default=False),
+    user: AuthenticatedUser = Depends(get_current_user),
     user_client: SupabaseUserClient = Depends(get_user_client),
 ) -> list[SubmissionSummary]:
     """
     List submissions visible to the caller.
     Authors see only own submissions (RLS-enforced); editors/admins see all.
+    With mine=true, every role (editors/admins included) sees only submissions
+    they authored themselves. Missing or false keeps the behavior above.
     """
     params: dict[str, Any] = {
         "limit": str(limit),
@@ -115,24 +136,11 @@ async def list_submissions(
     }
     if status_filter:
         params["status"] = f"eq.{status_filter.strip()}"
+    if mine:
+        params["author_id"] = f"eq.{user.user_id}"
 
     rows = await user_client.select("submissions", params=params)
-    summaries: list[SubmissionSummary] = []
-    for r in rows:
-        summaries.append(
-            SubmissionSummary(
-                id=str(r["id"]),
-                status=r["status"],
-                manuscript_language=r["manuscript_language"],
-                title=r.get("title") or {},
-                abstract=r.get("abstract") or {},
-                keywords=r.get("keywords") or {},
-                current_round=r.get("current_round", 1),
-                created_at=r["created_at"],
-                updated_at=r["updated_at"],
-            )
-        )
-    return summaries
+    return [_summary_from_row(r, user) for r in rows]
 
 
 @router.get("/{submission_id}", response_model=SubmissionDetail)
@@ -267,17 +275,7 @@ async def update_metadata(
         update_payload["keywords"] = normalize_keywords(body.keywords)
 
     if not update_payload:
-        return SubmissionSummary(
-            id=sub_id_str,
-            status=sub["status"],
-            manuscript_language=sub["manuscript_language"],
-            title=sub.get("title") or {},
-            abstract=sub.get("abstract") or {},
-            keywords=sub.get("keywords") or {},
-            current_round=sub.get("current_round", 1),
-            created_at=sub["created_at"],
-            updated_at=sub["updated_at"],
-        )
+        return _summary_from_row(sub, user)
 
     updated_rows = await user_client.update(
         "submissions",
@@ -286,17 +284,7 @@ async def update_metadata(
         return_representation=True,
     )
     res = updated_rows[0] if updated_rows else sub
-    return SubmissionSummary(
-        id=sub_id_str,
-        status=res["status"],
-        manuscript_language=res["manuscript_language"],
-        title=res.get("title") or {},
-        abstract=res.get("abstract") or {},
-        keywords=res.get("keywords") or {},
-        current_round=res.get("current_round", 1),
-        created_at=res["created_at"],
-        updated_at=res["updated_at"],
-    )
+    return _summary_from_row(res, user)
 
 
 @router.put("/{submission_id}/authors", response_model=list[AuthorResponse])

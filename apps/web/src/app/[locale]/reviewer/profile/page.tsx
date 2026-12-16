@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useState, useEffect } from "react";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { useSession } from "@/lib/auth/session-context";
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 import type { Locale } from "@/lib/domain/types";
 
-export default function ReviewerProfilePage() {
+function ReviewerProfilePageContent() {
   const t = useTranslations("author.profile");
   const tNav = useTranslations("portalNav");
   const tCommon = useTranslations("common");
@@ -339,5 +340,13 @@ export default function ReviewerProfilePage() {
         </form>
       </div>
     </PortalLayout>
+  );
+}
+
+export default function ReviewerProfilePage() {
+  return (
+    <LiveGate operation="updateProfile" allowedRoles={["reviewer", "editor", "admin"]}>
+      <ReviewerProfilePageContent />
+    </LiveGate>
   );
 }

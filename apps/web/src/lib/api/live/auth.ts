@@ -247,8 +247,17 @@ export const liveAuthMethods = {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
 
+    const firstSegment =
+      typeof window !== "undefined"
+        ? window.location.pathname.split("/").filter(Boolean)[0]
+        : undefined;
+    const locale =
+      firstSegment === "fr" || firstSegment === "ar" ? firstSegment : "en";
+
+    // PKCE recovery links arrive as ?code=... without a type, so tell the callback
+    // explicitly that this is a recovery, so it lands on /reset-password (not /portal).
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${origin}/auth/callback`,
+      redirectTo: `${origin}/auth/callback?type=recovery&locale=${locale}`,
     });
 
     if (error) {

@@ -113,7 +113,7 @@ All application errors—including HTTP exceptions, Pydantic validation errors, 
 | Method | Path | Auth Required | Allowed Roles | Description |
 |---|---|---|---|---|
 | `POST` | `/submissions` | Yes (Bearer) | Any authenticated | Creates a draft submission for the authenticated author. |
-| `GET` | `/submissions` | Yes (Bearer) | Any authenticated | List submissions: own submissions for authors, all submissions for editors/admins. |
+| `GET` | `/submissions` | Yes (Bearer) | Any authenticated | List submissions: own submissions for authors, all submissions for editors/admins. Query: `status`, `limit` (1–100, default 20), `offset`, `mine` (bool, default false: when true, only submissions the caller authored, for every role). |
 | `GET` | `/submissions/{id}` | Yes (Bearer) | Owner, Editor, Admin | Detailed view including metadata, authors, versions summary, and status history. |
 | `PUT` | `/submissions/{id}/metadata` | Yes (Bearer) | Owner, Editor, Admin | Update titles, abstracts, and keywords (draft or revisions_requested). |
 | `PUT` | `/submissions/{id}/authors` | Yes (Bearer) | Owner, Editor, Admin | Replace declared authors list (draft or revisions_requested). |
@@ -124,6 +124,8 @@ All application errors—including HTTP exceptions, Pydantic validation errors, 
 | `POST` | `/submissions/{id}/blind-copy/verify` | Yes (Bearer) | `editor`, `admin` (No COI) | Mark blind copy verified for the current round. |
 | `POST` | `/submissions/{id}/blind-copy/reject` | Yes (Bearer) | `editor`, `admin` (No COI) | Reject blind copy with review note, requesting replacement. |
 | `POST` | `/submissions/{id}/start-review` | Yes (Bearer) | `editor`, `admin` (No COI) | Transition submitted -> in_review (requires verified blind copy). |
+
+**Submission summary shape** (`POST /submissions`, `GET /submissions`, `PUT /submissions/{id}/metadata`): `id`, `author_id`, `status`, `manuscript_language`, `title`, `abstract`, `keywords`, `current_round`, `created_at`, `updated_at`. `author_id` is returned only to the submission's own author and to editors/admins; for anyone else it is `null`.
 
 > [!NOTE]
 > All `/debug/*` routes are conditionally registered **only** when `APP_ENV=development`. In production (`APP_ENV=production`), these routes are omitted entirely, returning 404 Not Found.

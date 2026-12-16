@@ -66,7 +66,7 @@ export default function ReviewerDashboardPage() {
 
   useEffect(() => {
     fetchAssignments();
-  }, []);
+  }, [fetchAssignments]);
 
   // Filter groups
   const invitations = useMemo(

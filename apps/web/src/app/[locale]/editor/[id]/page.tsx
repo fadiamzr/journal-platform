@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { RefreshCw, ArrowLeft } from "lucide-react";
 import { Link } from "@/i18n/routing";
-import { ComingSoon } from "@/components/portal/ComingSoon";
 
 interface EditorSubmissionDetailPageProps {
   params: Promise<{ id: string; locale: string }>;

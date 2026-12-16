@@ -685,7 +685,8 @@
     "verifyBlind": "Vérifier la copie anonyme",
     "startReview": "Lancer l'évaluation",
     "assignReviewer": "Assigner un évaluateur",
-    "makeDecision": "Prendre une décision"
+    "makeDecision": "Prendre une décision",
+    "ownSubmissionBadge": "Votre soumission (conflit d'intérêts)"
   },
   "editorSubmission": {
     "tabOverview": "Vue d'ensemble",

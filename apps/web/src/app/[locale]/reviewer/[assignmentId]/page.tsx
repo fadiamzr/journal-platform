@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useState, useEffect, use, useRef } from "react";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
@@ -26,7 +27,7 @@ interface ReviewWorkspacePageProps {
   params: Promise<{ assignmentId: string; locale: string }>;
 }
 
-export default function ReviewWorkspacePage({
+function ReviewWorkspacePageContent({
   params,
 }: ReviewWorkspacePageProps) {
   const resolvedParams = use(params);
@@ -372,5 +373,13 @@ export default function ReviewWorkspacePage({
         </ConfirmDialog>
       </div>
     </PortalLayout>
+  );
+}
+
+export default function ReviewWorkspacePage(props: ReviewWorkspacePageProps) {
+  return (
+    <LiveGate operation="getAssignment" allowedRoles={["reviewer", "editor", "admin"]}>
+      <ReviewWorkspacePageContent {...props} />
+    </LiveGate>
   );
 }

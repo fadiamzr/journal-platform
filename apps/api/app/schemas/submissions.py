@@ -47,6 +47,8 @@ class SubmissionSummary(BaseModel):
     """High-level summary of a submission for listing endpoints."""
 
     id: str
+    # Only returned to the submission's own author and to editors/admins; None otherwise.
+    author_id: str | None = None
     status: str
     manuscript_language: str
     title: dict[str, str] = Field(default_factory=dict)
