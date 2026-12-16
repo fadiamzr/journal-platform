@@ -34,7 +34,7 @@ export default function NewSubmissionPage() {
 
   return (
     <PortalLayout
-      allowedRoles={["author", "editor", "admin"]}
+      allowedRoles={["author", "reviewer", "editor", "admin"]}
       breadcrumbs={[
         { label: tNav("authorSubmissions"), href: "/author" },
         { label: tNav("newSubmission") },

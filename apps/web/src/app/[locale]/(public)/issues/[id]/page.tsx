@@ -1,6 +1,6 @@
 import React from "react";
 import { notFound } from "next/navigation";
-import { api } from "@/lib/api";
+import { publicCatalogApi } from "@/lib/api";
 import { ArticleCard } from "@/components/shared/ArticleCard";
 import { IssueCover } from "@/components/shared/IssueCover";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
@@ -21,7 +21,7 @@ export default async function IssueDetailPage({
   const t = await getTranslations({ locale, namespace: "issue" });
   const tNav = await getTranslations({ locale, namespace: "nav" });
 
-  const issue = await api.getIssue(id);
+  const issue = await publicCatalogApi.getIssue(id);
   if (!issue) {
     notFound();
   }

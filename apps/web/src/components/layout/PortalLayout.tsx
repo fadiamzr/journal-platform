@@ -1,12 +1,16 @@
 "use client";
 
 import React from "react";
+import { Link } from "@/i18n/routing";
 import { PortalHeader } from "./PortalHeader";
 import { useSession } from "@/lib/auth/session-context";
+import { isLiveMode } from "@/lib/api";
+import { LiveConfigError } from "@/components/auth/LiveConfigError";
+import { AccountNotReady } from "@/components/portal/AccountNotReady";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "next-intl";
-import { ShieldAlert, RefreshCw } from "lucide-react";
+import { ShieldAlert, RefreshCw, ArrowLeft, LogIn } from "lucide-react";
 import type { Role } from "@/lib/domain/types";
 
 interface PortalLayoutProps {
@@ -23,7 +27,19 @@ export function PortalLayout({
   const t = useTranslations("portal");
   const tNav = useTranslations("portalNav");
   const tCommon = useTranslations("common");
-  const { user, isLoading, switchPersona } = useSession();
+  const { user, isLoading, liveConfigMissing, switchPersona, refreshSession } = useSession();
+  const live = isLiveMode();
+
+  if (liveConfigMissing) {
+    return (
+      <div className="min-h-screen bg-paper-alt flex flex-col">
+        <PortalHeader />
+        <main className="flex-1 max-w-content mx-auto px-4 md:px-6 py-12">
+          <LiveConfigError />
+        </main>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -38,8 +54,41 @@ export function PortalLayout({
     );
   }
 
+  if (!user && allowedRoles) {
+    return (
+      <div className="min-h-screen bg-paper-alt flex flex-col">
+        <PortalHeader />
+        <main className="flex-1 max-w-content mx-auto px-4 md:px-6 py-16 flex flex-col items-center justify-center text-center space-y-4">
+          <h1 className="text-xl font-heading font-semibold text-ink">
+            {t("sessionRequired")}
+          </h1>
+          <p className="text-xs text-muted font-body max-w-md leading-relaxed">
+            {t("sessionRequiredDesc")}
+          </p>
+          <Link href="/login">
+            <Button size="sm" className="text-xs gap-1.5">
+              <LogIn className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>{t("goToSignIn")}</span>
+            </Button>
+          </Link>
+        </main>
+      </div>
+    );
+  }
+
+  if (user && user.role === null) {
+    return (
+      <div className="min-h-screen bg-paper-alt flex flex-col">
+        <PortalHeader />
+        <main className="flex-1 max-w-content mx-auto px-4 md:px-6 py-10">
+          <AccountNotReady onRetry={refreshSession} isRetrying={isLoading} />
+        </main>
+      </div>
+    );
+  }
+
   const isUnauthorized =
-    allowedRoles && (!user || !allowedRoles.includes(user.role));
+    allowedRoles && (!user || !user.role || !allowedRoles.includes(user.role));
 
   if (isUnauthorized) {
     const requiredRole = allowedRoles[0];
@@ -56,10 +105,10 @@ export function PortalLayout({
           <p className="text-xs text-muted font-body max-w-md mt-2 mb-6 leading-relaxed">
             {t("accessDeniedDesc", {
               requiredRole: t(`roles.${requiredRole}`),
-              currentRole: user ? t(`roles.${user.role}`) : "None",
+              currentRole: user && user.role ? t(`roles.${user.role}`) : "None",
             })}
           </p>
-          {requiredRole && (
+          {!live && requiredRole ? (
             <Button
               onClick={() => switchPersona(requiredRole)}
               className="text-xs gap-2"
@@ -75,6 +124,13 @@ export function PortalLayout({
                 ? tNav("switchToAdmin")
                 : t("switchPersona")}
             </Button>
+          ) : (
+            <Link href="/portal">
+              <Button variant="outline" size="sm" className="text-xs gap-1.5">
+                <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" strokeWidth={1.5} />
+                <span>{t("backToPortal")}</span>
+              </Button>
+            </Link>
           )}
         </main>
       </div>

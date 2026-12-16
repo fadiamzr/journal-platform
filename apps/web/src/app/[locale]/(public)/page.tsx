@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "@/i18n/routing";
-import { api } from "@/lib/api";
+import { publicCatalogApi } from "@/lib/api";
 import { ArticleCard } from "@/components/shared/ArticleCard";
 import { IssueCover } from "@/components/shared/IssueCover";
 import { CountUp } from "@/components/shared/CountUp";
@@ -21,9 +21,9 @@ export default async function HomePage({
   const t = await getTranslations({ locale, namespace: "home" });
   const tNav = await getTranslations({ locale, namespace: "nav" });
 
-  const issues = await api.listIssues();
+  const issues = await publicCatalogApi.listIssues();
   const currentIssue = issues[0] || null;
-  const allArticles = await api.listArticles();
+  const allArticles = await publicCatalogApi.listArticles();
   const recentArticles = allArticles.slice(0, 4);
 
   // Compute stats dynamically from mock data

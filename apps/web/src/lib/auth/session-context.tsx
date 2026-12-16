@@ -1,14 +1,37 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import type { Role, User } from "@/lib/domain/types";
-import { api } from "@/lib/api";
+import type { Role, User, Locale } from "@/lib/domain/types";
+import { api, isLiveMode } from "@/lib/api";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { setSessionExpiredHandler } from "@/lib/api/live/http";
+import { routing } from "@/i18n/routing";
+
+function getCurrentLocaleFromLocation(): string {
+  if (typeof window === "undefined") return routing.defaultLocale;
+  const firstSegment = window.location.pathname.split("/").filter(Boolean)[0];
+  if (
+    firstSegment &&
+    routing.locales.includes(firstSegment as (typeof routing.locales)[number])
+  ) {
+    return firstSegment;
+  }
+  return routing.defaultLocale;
+}
 
 interface SessionContextValue {
   user: User | null;
   isLoading: boolean;
+  liveConfigMissing: boolean;
   signIn: (credentials: { email?: string; password?: string; persona?: Role }) => Promise<User>;
-  register: (payload: { fullName: string; email: string; password?: string; preferredLocale?: Role extends never ? never : "en" | "fr" | "ar"; affiliation?: string }) => Promise<User>;
+  register: (payload: {
+    fullName: string;
+    email: string;
+    password?: string;
+    preferredLocale?: Locale;
+    affiliation?: string;
+  }) => Promise<User>;
   signOut: () => Promise<void>;
   switchPersona: (role: Role) => Promise<User>;
   refreshSession: () => Promise<void>;
@@ -20,7 +43,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const live = isLiveMode();
+  const liveConfigMissing = live && !isSupabaseConfigured();
+
   const refreshSession = useCallback(async () => {
+    if (liveConfigMissing) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
     try {
       const current = await api.getSession();
       setUser(current);
@@ -29,11 +62,45 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [liveConfigMissing]);
 
   useEffect(() => {
     refreshSession();
   }, [refreshSession]);
+
+  // Subscribe to Supabase Auth state changes & 401 session expiry in live mode
+  useEffect(() => {
+    if (!live || liveConfigMissing) return;
+
+    setSessionExpiredHandler(() => {
+      setUser(null);
+      if (typeof window !== "undefined") {
+        const loc = getCurrentLocaleFromLocation();
+        window.location.assign(`/${loc}/login?reason=expired`);
+      }
+    });
+
+    const supabase = createSupabaseBrowserClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        setUser(null);
+        setIsLoading(false);
+      } else if (
+        event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED" ||
+        event === "USER_UPDATED"
+      ) {
+        refreshSession();
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      setSessionExpiredHandler(undefined);
+    };
+  }, [live, liveConfigMissing, refreshSession]);
 
   const signIn = async (credentials: { email?: string; password?: string; persona?: Role }) => {
     setIsLoading(true);
@@ -50,13 +117,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     fullName: string;
     email: string;
     password?: string;
-    preferredLocale?: "en" | "fr" | "ar";
+    preferredLocale?: Locale;
     affiliation?: string;
   }) => {
     setIsLoading(true);
     try {
       const newUser = await api.register(payload);
-      setUser(newUser);
+      // Only set authenticated user if email confirmation is not pending
+      if (newUser.emailConfirmed !== false) {
+        setUser(newUser);
+      }
       return newUser;
     } finally {
       setIsLoading(false);
@@ -82,6 +152,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isLoading,
+        liveConfigMissing,
         signIn,
         register,
         signOut,
@@ -102,7 +173,13 @@ export function useSession(): SessionContextValue {
   return ctx;
 }
 
-export function useRole(): { role: Role | null; isAuthor: boolean; isReviewer: boolean; isEditor: boolean; isAdmin: boolean } {
+export function useRole(): {
+  role: Role | null;
+  isAuthor: boolean;
+  isReviewer: boolean;
+  isEditor: boolean;
+  isAdmin: boolean;
+} {
   const { user } = useSession();
   const role = user?.role ?? null;
   return {
@@ -129,7 +206,7 @@ export function RoleGuard({
     return <div className="p-8 text-center text-muted">Loading…</div>;
   }
 
-  if (!user || !allowedRoles.includes(user.role)) {
+  if (!user || !user.role || !allowedRoles.includes(user.role)) {
     return fallback ? (
       <>{fallback}</>
     ) : (

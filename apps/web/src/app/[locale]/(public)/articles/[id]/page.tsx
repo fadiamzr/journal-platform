@@ -1,6 +1,6 @@
 import React from "react";
 import { notFound } from "next/navigation";
-import { api } from "@/lib/api";
+import { publicCatalogApi } from "@/lib/api";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { ArticleReader } from "@/components/article/ArticleReader";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -13,7 +13,7 @@ export async function generateMetadata({
   params: Promise<{ locale: string; id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const article = await api.getArticle(id);
+  const article = await publicCatalogApi.getArticle(id);
   if (!article) return { title: "Article Not Found" };
 
   const title =
@@ -42,7 +42,7 @@ export default async function ArticlePage({
 
   const tNav = await getTranslations({ locale, namespace: "nav" });
 
-  const article = await api.getArticle(id);
+  const article = await publicCatalogApi.getArticle(id);
   if (!article) {
     notFound();
   }

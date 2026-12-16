@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
-import { api } from "@/lib/api";
+import { publicCatalogApi } from "@/lib/api";
 import type { Article, Issue } from "@/lib/domain/types";
 import { formatVolumeIssue, cleanAuthorName } from "@/lib/utils";
 import { Search, FileText, BookOpen, User, X, CornerDownLeft } from "lucide-react";
@@ -56,7 +56,7 @@ export function CommandSearchDialog({
     const q = query.trim().toLowerCase();
 
     // 1. Search articles
-    api.searchArticles({ query: q }).then((res) => {
+    publicCatalogApi.searchArticles({ query: q }).then((res) => {
       setArticles(res.slice(0, 5));
 
       // Extract matching authors
@@ -86,7 +86,7 @@ export function CommandSearchDialog({
     });
 
     // 2. Search issues
-    api.listIssues().then((issList) => {
+    publicCatalogApi.listIssues().then((issList) => {
       const matched = issList.filter((iss) => {
         const titleMatches = iss.title
           ? Object.values(iss.title).some((t) => t?.toLowerCase().includes(q))

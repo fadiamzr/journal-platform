@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import type {
   Submission,
@@ -31,6 +31,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { stripHonorifics } from "@/lib/utils";
+import { api, isOperationAvailable } from "@/lib/api";
+import { ComingSoon } from "@/components/portal/ComingSoon";
 
 interface SubmissionDetailTabsProps {
   submission: Submission;
@@ -60,6 +62,10 @@ export function SubmissionDetailTabs({
   const t = useTranslations("editorSubmission");
   const locale = useLocale() as Locale;
 
+  const [manuscriptUrl, setManuscriptUrl] = useState<string | null>(null);
+  const [blindCopyUrl, setBlindCopyUrl] = useState<string | null>(null);
+  const [fileUrlsLoading, setFileUrlsLoading] = useState(false);
+
   const [activeTab, setActiveTab] = useState<
     | "overview"
     | "manuscript"
@@ -71,6 +77,32 @@ export function SubmissionDetailTabs({
   >("overview");
 
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchFileUrls() {
+      if (!isOperationAvailable("getFileUrl")) return;
+      setFileUrlsLoading(true);
+      try {
+        const [m, b] = await Promise.all([
+          api.getFileUrl(submission.id, "manuscript", submission.currentRound).catch(() => null),
+          api.getFileUrl(submission.id, "blind-copy", submission.currentRound).catch(() => null),
+        ]);
+        if (!cancelled) {
+          setManuscriptUrl(m?.url ?? null);
+          setBlindCopyUrl(b?.url ?? null);
+        }
+      } catch {
+        // Ignore errors; file URLs are optional
+      } finally {
+        if (!cancelled) setFileUrlsLoading(false);
+      }
+    }
+    fetchFileUrls();
+    return () => {
+      cancelled = true;
+    };
+  }, [submission.id, submission.currentRound]);
 
   const tabs = [
     { id: "overview", label: t("tabOverview"), icon: Info },
@@ -303,14 +335,20 @@ export function SubmissionDetailTabs({
                   Full version containing author identities, affiliations, and acknowledgments.
                 </p>
                 <div className="pt-2">
-                  <a
-                    href={`/mock-storage/manuscript/${submission.id}/v${submission.currentRound}.pdf`}
-                    download
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
-                  >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span>Download Primary PDF</span>
-                  </a>
+                  {manuscriptUrl ? (
+                    <a
+                      href={manuscriptUrl}
+                      download
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
+                    >
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>Download Primary PDF</span>
+                    </a>
+                  ) : (
+                    <span className="text-[10px] text-muted font-mono">
+                      {fileUrlsLoading ? "Loading URL…" : "Signed URL unavailable"}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -327,14 +365,20 @@ export function SubmissionDetailTabs({
                   Anonymized version reviewed by peer reviewers. Must not contain author identities.
                 </p>
                 <div className="pt-2">
-                  <a
-                    href={`/mock-storage/anonymized/${submission.id}/v${submission.currentRound}.pdf`}
-                    download
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
-                  >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span>Download Blind Copy PDF</span>
-                  </a>
+                  {blindCopyUrl ? (
+                    <a
+                      href={blindCopyUrl}
+                      download
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
+                    >
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>Download Blind Copy PDF</span>
+                    </a>
+                  ) : (
+                    <span className="text-[10px] text-muted font-mono">
+                      {fileUrlsLoading ? "Loading URL…" : "Signed URL unavailable"}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -367,7 +411,7 @@ export function SubmissionDetailTabs({
                 type="button"
                 size="sm"
                 onClick={() => setIsAssignDialogOpen(true)}
-                disabled={isAuthorConflict}
+                disabled={isAuthorConflict || !isOperationAvailable("assignReviewer")}
                 className="text-xs gap-1.5"
               >
                 <Users className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -444,13 +488,15 @@ export function SubmissionDetailTabs({
               </div>
             )}
 
-            <AssignReviewerDialog
-              isOpen={isAssignDialogOpen}
-              onClose={() => setIsAssignDialogOpen(false)}
-              submissionId={submission.id}
-              round={submission.currentRound}
-              onAssigned={onRefresh}
-            />
+            {isOperationAvailable("assignReviewer") ? (
+              <AssignReviewerDialog
+                isOpen={isAssignDialogOpen}
+                onClose={() => setIsAssignDialogOpen(false)}
+                submissionId={submission.id}
+                round={submission.currentRound}
+                onAssigned={onRefresh}
+              />
+            ) : null}
           </div>
         )}
 
@@ -565,17 +611,29 @@ export function SubmissionDetailTabs({
 
         {/* Tab 5: Decision */}
         {activeTab === "decision" && (
-          <DecisionPanel
-            submission={submission}
-            reviews={reviews}
-            onDecisionMade={onRefresh}
-            disabled={isAuthorConflict}
-          />
+          <>
+            {isOperationAvailable("decide") ? (
+              <DecisionPanel
+                submission={submission}
+                reviews={reviews}
+                onDecisionMade={onRefresh}
+                disabled={isAuthorConflict}
+              />
+            ) : (
+              <ComingSoon role="editor" />
+            )}
+          </>
         )}
 
         {/* Tab 6: Notes */}
         {activeTab === "notes" && (
-          <EditorNotesThread submissionId={submission.id} />
+          <>
+            {isOperationAvailable("addEditorNote") ? (
+              <EditorNotesThread submissionId={submission.id} />
+            ) : (
+              <ComingSoon role="editor" />
+            )}
+          </>
         )}
 
         {/* Tab 7: History */}

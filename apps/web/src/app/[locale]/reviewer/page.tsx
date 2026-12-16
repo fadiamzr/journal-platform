@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { Link, useRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
-import { api } from "@/lib/api";
+import { api, isOperationAvailable } from "@/lib/api";
 import type { ReviewerSubmissionView } from "@/lib/domain/types";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -23,6 +23,7 @@ import {
   Check,
   X,
 } from "lucide-react";
+import { ComingSoon } from "@/components/portal/ComingSoon";
 
 type ReviewerTab = "invitations" | "in_progress" | "completed";
 
@@ -47,7 +48,11 @@ export default function ReviewerDashboardPage() {
   const [isSendingExtension, setIsSendingExtension] = useState(false);
   const [extensionSuccessMsg, setExtensionSuccessMsg] = useState(false);
 
-  const fetchAssignments = async () => {
+  const fetchAssignments = useCallback(async () => {
+    if (!isOperationAvailable("listAssignments")) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const data = await api.listAssignments();
@@ -57,7 +62,7 @@ export default function ReviewerDashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchAssignments();
@@ -190,7 +195,9 @@ export default function ReviewerDashboardPage() {
 
   return (
     <PortalLayout allowedRoles={["reviewer", "editor", "admin"]}>
-      <div className="space-y-6">
+      {!isOperationAvailable("listAssignments") && <ComingSoon role="reviewer" />}
+      {isOperationAvailable("listAssignments") && (
+        <div className="space-y-6">
         {/* Header & Guidelines Link */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-rule pb-6">
           <div className="space-y-1">
@@ -469,6 +476,7 @@ export default function ReviewerDashboardPage() {
           </div>
         </ConfirmDialog>
       </div>
+    )}
     </PortalLayout>
   );
 }

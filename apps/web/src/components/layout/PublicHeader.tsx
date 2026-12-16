@@ -67,7 +67,7 @@ export function PublicHeader() {
     { href: "/editorial-board", label: t("editorialBoard") },
   ];
 
-  const localizedRole = user ? tPortal(`roles.${user.role}`) : "";
+  const localizedRole = user && user.role ? tPortal(`roles.${user.role}`) : "";
 
   return (
     <header

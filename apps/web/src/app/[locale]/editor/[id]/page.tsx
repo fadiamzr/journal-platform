@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, use } from "react";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { useTranslations, useLocale } from "next-intl";
-import { api } from "@/lib/api";
+import { api, isOperationAvailable } from "@/lib/api";
 import { useSession } from "@/lib/auth/session-context";
 import type {
   Submission,
@@ -14,8 +14,10 @@ import type {
 import { SubmissionDetailTabs } from "@/components/editor/SubmissionDetailTabs";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { RefreshCw, ArrowLeft } from "lucide-react";
 import { Link } from "@/i18n/routing";
+import { ComingSoon } from "@/components/portal/ComingSoon";
 
 interface EditorSubmissionDetailPageProps {
   params: Promise<{ id: string; locale: string }>;
@@ -48,7 +50,9 @@ export default function EditorSubmissionDetailPage({
       setSubmission(sub);
 
       const [reviewsData] = await Promise.all([
-        api.getEditorReviews(submissionId),
+        isOperationAvailable("getEditorReviews")
+          ? api.getEditorReviews(submissionId).catch(() => [])
+          : ([] as EditorReviewView[]),
       ]);
       setReviews(reviewsData);
       setAssignments([]);
@@ -83,16 +87,28 @@ export default function EditorSubmissionDetailPage({
   };
 
   const handleSendReminder = async (assignmentId: string) => {
+    if (!isOperationAvailable("sendReminder")) {
+      toast.error(tCommon("notAvailableYet"));
+      return;
+    }
     await api.sendReminder(assignmentId);
     loadData();
   };
 
   const handleExtendDeadline = async (assignmentId: string, newDate: string) => {
+    if (!isOperationAvailable("extendDeadline")) {
+      toast.error(tCommon("notAvailableYet"));
+      return;
+    }
     await api.extendDeadline(assignmentId, newDate);
     loadData();
   };
 
   const handleRemoveAssignment = async (assignmentId: string) => {
+    if (!isOperationAvailable("removeAssignment")) {
+      toast.error(tCommon("notAvailableYet"));
+      return;
+    }
     await api.removeAssignment(assignmentId);
     loadData();
   };

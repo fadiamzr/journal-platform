@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import { api } from "@/lib/api";
+import { publicCatalogApi } from "@/lib/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SearchInterface } from "@/components/search/SearchInterface";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -13,8 +13,8 @@ export default async function SearchPage({
   setRequestLocale(locale);
 
   const t = await getTranslations({ locale, namespace: "search" });
-  const articles = await api.listArticles();
-  const issues = await api.listIssues();
+  const articles = await publicCatalogApi.listArticles();
+  const issues = await publicCatalogApi.listIssues();
 
   return (
     <div className="space-y-8">

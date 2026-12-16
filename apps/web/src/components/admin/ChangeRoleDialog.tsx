@@ -49,7 +49,7 @@ export function ChangeRoleDialog({
   // Sync role when user changes
   React.useEffect(() => {
     if (user) {
-      setRole(user.role);
+      setRole(user.role ?? "author");
       setReason("");
       setError(null);
     }

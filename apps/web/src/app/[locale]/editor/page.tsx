@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { useTranslations } from "next-intl";
-import { api } from "@/lib/api";
+import { api, isOperationAvailable } from "@/lib/api";
 import type {
   EditorDashboardStats,
   NeedsAttentionItem,
@@ -16,6 +16,7 @@ import { ActivityTimeline } from "@/components/editor/ActivityTimeline";
 import { Link } from "@/i18n/routing";
 import { Layers, BookOpen, Users, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ComingSoon } from "@/components/portal/ComingSoon";
 
 export default function EditorDashboardPage() {
   const t = useTranslations("editorDashboard");
@@ -32,9 +33,15 @@ export default function EditorDashboardPage() {
       setIsLoading(true);
       setError(null);
       const [statsData, attentionData, activityData] = await Promise.all([
-        api.getEditorDashboardStats(),
-        api.getAttentionList(),
-        api.getEditorActivity(),
+        isOperationAvailable("getEditorDashboardStats")
+          ? api.getEditorDashboardStats().catch(() => null)
+          : (null as EditorDashboardStats | null),
+        isOperationAvailable("getAttentionList")
+          ? api.getAttentionList().catch(() => [])
+          : ([] as NeedsAttentionItem[]),
+        isOperationAvailable("getEditorActivity")
+          ? api.getEditorActivity().catch(() => [])
+          : ([] as ActivityEvent[]),
       ]);
       setStats(statsData);
       setAttentionItems(attentionData);
@@ -112,6 +119,10 @@ export default function EditorDashboardPage() {
               <span>{tCommon("retry")}</span>
             </Button>
           </div>
+        )}
+
+        {!stats && !isLoading && (
+          <ComingSoon role="editor" />
         )}
 
         {stats && !isLoading && (

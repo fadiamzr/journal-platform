@@ -1,5 +1,5 @@
 import { redirect } from "@/i18n/routing";
-import { api } from "@/lib/api";
+import { publicCatalogApi } from "@/lib/api";
 
 export default async function CurrentIssueRedirect({
   params,
@@ -7,7 +7,7 @@ export default async function CurrentIssueRedirect({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const issues = await api.listIssues();
+  const issues = await publicCatalogApi.listIssues();
   const current = issues[0];
 
   if (current) {

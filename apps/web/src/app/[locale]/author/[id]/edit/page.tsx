@@ -49,7 +49,7 @@ export default function EditDraftPage({ params }: EditDraftPageProps) {
 
   return (
     <PortalLayout
-      allowedRoles={["author", "editor", "admin"]}
+      allowedRoles={["author", "reviewer", "editor", "admin"]}
       breadcrumbs={[
         { label: tNav("authorSubmissions"), href: "/author" },
         { label: draft?.title[draft.manuscriptLanguage] || resolvedParams.id },

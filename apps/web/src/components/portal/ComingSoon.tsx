@@ -17,11 +17,13 @@ import {
   CheckCircle2,
   Shield,
   RefreshCw,
+  FileText,
+  Clock,
 } from "lucide-react";
 import type { Role } from "@/lib/domain/types";
 
 interface ComingSoonProps {
-  role: "editor" | "admin";
+  role: "editor" | "admin" | "reviewer";
 }
 
 const PERSONAS: Array<{
@@ -42,6 +44,7 @@ export function ComingSoon({ role }: ComingSoonProps) {
   const { user, switchPersona } = useSession();
 
   const isEditor = role === "editor";
+const isReviewer = role === "reviewer";
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-4">
@@ -63,10 +66,18 @@ export function ComingSoon({ role }: ComingSoonProps) {
 
         <div className="space-y-2">
           <h1 className="text-xl md:text-2xl font-heading font-semibold text-ink tracking-tight">
-            {isEditor ? t("editorComingSoonTitle") : t("adminComingSoonTitle")}
+            {isEditor
+              ? t("editorComingSoonTitle")
+              : isReviewer
+              ? t("reviewerComingSoonTitle")
+              : t("adminComingSoonTitle")}
           </h1>
           <p className="text-xs md:text-sm text-muted font-body leading-relaxed max-w-2xl">
-            {isEditor ? t("editorComingSoonDesc") : t("adminComingSoonDesc")}
+            {isEditor
+              ? t("editorComingSoonDesc")
+              : isReviewer
+              ? t("reviewerComingSoonDesc")
+              : t("adminComingSoonDesc")}
           </p>
         </div>
       </div>
@@ -102,6 +113,29 @@ export function ComingSoon({ role }: ComingSoonProps) {
                 icon={Settings}
                 title={t("editorFeatureDecisions")}
                 description={t("editorFeatureDecisionsDesc")}
+              />
+            </>
+          ) : isReviewer ? (
+            <>
+              <FeatureCard
+                icon={BookOpen}
+                title={t("reviewerFeatureInvitations")}
+                description={t("reviewerFeatureInvitationsDesc")}
+              />
+              <FeatureCard
+                icon={CheckCircle2}
+                title={t("reviewerFeatureReviews")}
+                description={t("reviewerFeatureReviewsDesc")}
+              />
+              <FeatureCard
+                icon={FileText}
+                title={t("reviewerFeatureManuscript")}
+                description={t("reviewerFeatureManuscriptDesc")}
+              />
+              <FeatureCard
+                icon={Clock}
+                title={t("reviewerFeatureDeadlines")}
+                description={t("reviewerFeatureDeadlinesDesc")}
               />
             </>
           ) : (

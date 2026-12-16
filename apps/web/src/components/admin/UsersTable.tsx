@@ -155,7 +155,7 @@ export function UsersTable({ initialUsers, onRefresh }: UsersTableProps) {
     });
   }, [users, search, roleFilter, statusFilter]);
 
-  const getRoleBadgeVariant = (role: Role) => {
+  const getRoleBadgeVariant = (role: Role | null) => {
     switch (role) {
       case "admin":
         return "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300 dark:border-rose-800";
@@ -169,7 +169,7 @@ export function UsersTable({ initialUsers, onRefresh }: UsersTableProps) {
     }
   };
 
-  const getRoleLabel = (role: Role) => {
+  const getRoleLabel = (role: Role | null) => {
     switch (role) {
       case "admin":
         return tRoles("roleAdmin");

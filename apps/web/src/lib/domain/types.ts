@@ -29,6 +29,11 @@ export interface Author {
   isCorresponding?: boolean;
 }
 
+export interface BlindCopyWarning {
+  type: string;
+  page: number;
+}
+
 export interface SubmissionVersion {
   round: number;
   hasManuscript: boolean;
@@ -37,10 +42,11 @@ export interface SubmissionVersion {
   blindCopyReviewNote?: string;
   sizeBytes?: number;
   responseToReviewers?: string;
+  createdAt?: string;
 }
 
 export interface StatusEvent {
-  from: SubmissionStatus;
+  from: SubmissionStatus | null;
   to: SubmissionStatus;
   at: string;
 }
@@ -60,6 +66,7 @@ export interface Submission {
   extractionError?: string;
   decisionNote?: string;
   createdAt: string;
+  updatedAt?: string;
   submittedAt?: string;
   decidedAt?: string;
   publishedAt?: string;
@@ -71,7 +78,7 @@ export interface Submission {
   coverLetter?: string;
   suggestedReviewers?: string;
   excludedReviewers?: string;
-  blindCopyWarnings?: string[];
+  blindCopyWarnings?: Array<string | BlindCopyWarning>;
   step?: number;
 }
 
@@ -193,13 +200,14 @@ export interface User {
   id: string;
   fullName: string;
   email: string;
-  role: Role;
+  role: Role | null;
   preferredLocale: Locale;
   affiliation?: string;
   orcid?: string;
   notificationPreferences?: NotificationPreferences;
   status?: "active" | "deactivated";
   lastActiveAt?: string;
+  emailConfirmed?: boolean;
 }
 
 export interface Notification {

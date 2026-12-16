@@ -1,25 +1,32 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useRouter } from "@/i18n/routing";
+import { useRouter, Link } from "@/i18n/routing";
 import { useSession } from "@/lib/auth/session-context";
+import { isLiveMode } from "@/lib/api";
 import { PortalHeader } from "@/components/layout/PortalHeader";
-import { Link } from "@/i18n/routing";
+import { LiveConfigError } from "@/components/auth/LiveConfigError";
+import { AccountNotReady } from "@/components/portal/AccountNotReady";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "next-intl";
 import { User as UserIcon } from "lucide-react";
 
 export default function PortalRedirectPage() {
-  const { user, isLoading } = useSession();
+  const { user, isLoading, liveConfigMissing, refreshSession } = useSession();
   const router = useRouter();
   const t = useTranslations("portal");
   const tCommon = useTranslations("common");
+  const live = isLiveMode();
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || liveConfigMissing) return;
 
     if (!user) {
       router.replace("/login");
+      return;
+    }
+
+    if (user.role === null) {
       return;
     }
 
@@ -30,9 +37,20 @@ export default function PortalRedirectPage() {
     } else if (user.role === "editor") {
       router.replace("/editor");
     } else if (user.role === "admin") {
-      router.replace("/admin");
+      router.replace(live ? "/editor" : "/admin");
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, liveConfigMissing, live, router]);
+
+  if (liveConfigMissing) {
+    return (
+      <div className="min-h-screen bg-paper-alt flex flex-col">
+        <PortalHeader />
+        <main className="flex-1 max-w-content mx-auto px-4 md:px-6 py-12">
+          <LiveConfigError />
+        </main>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -66,6 +84,17 @@ export default function PortalRedirectPage() {
               {t("goToSignIn")}
             </Button>
           </Link>
+        </main>
+      </div>
+    );
+  }
+
+  if (user.role === null) {
+    return (
+      <div className="min-h-screen bg-paper-alt flex flex-col">
+        <PortalHeader />
+        <main className="flex-1 max-w-content mx-auto px-4 md:px-6 py-8">
+          <AccountNotReady onRetry={refreshSession} isRetrying={isLoading} />
         </main>
       </div>
     );

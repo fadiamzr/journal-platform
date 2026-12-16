@@ -60,7 +60,7 @@ function requireAuth(store: ReturnType<typeof loadStore>): User {
 
 function requireRole(store: ReturnType<typeof loadStore>, roles: Role[]): User {
   const user = requireAuth(store);
-  if (!roles.includes(user.role)) {
+  if (!user.role || !roles.includes(user.role)) {
     throw new ApiError(
       `Permission denied. Allowed roles: ${roles.join(", ")}`,
       403,
@@ -209,6 +209,21 @@ export const mockApiClient: ApiClient = {
   async getSession(): Promise<User | null> {
     const store = loadStore();
     return getCurrentUser(store);
+  },
+
+  async getCurrentUser(): Promise<User | null> {
+    const store = loadStore();
+    return getCurrentUser(store);
+  },
+
+  async requestPasswordReset(_email: string): Promise<void> {
+    void _email;
+    await simulateLatency(150, 300);
+  },
+
+  async resetPassword(_newPassword: string): Promise<void> {
+    void _newPassword;
+    await simulateLatency(150, 300);
   },
 
   async register(payload: {
@@ -474,6 +489,27 @@ export const mockApiClient: ApiClient = {
     return this.uploadBlindCopy(submissionId, file);
   },
 
+  async getFileUrl(
+    submissionId: string,
+    kind: "manuscript" | "blind-copy",
+    round?: number
+  ) {
+    await simulateLatency(100, 200);
+    const store = loadStore();
+    const user = requireAuth(store);
+    const sub = store.submissions.find((s) => s.id === submissionId);
+    if (!sub) throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    if (user.role === "author" && sub.authorId !== user.id) {
+      throw new ApiError("Submission not found", 404, "NOT_FOUND");
+    }
+    const targetRound = round ?? sub.currentRound;
+    const prefix = kind === "manuscript" ? "manuscript" : "anonymized";
+    return {
+      url: `/mock-storage/${prefix}/${submissionId}/v${targetRound}.pdf`,
+      expiresIn: 300,
+    };
+  },
+
   async runExtraction(submissionId: string): Promise<ExtractionResult> {
     const store = loadStore();
     const sub = store.submissions.find((s) => s.id === submissionId);
@@ -572,7 +608,7 @@ export const mockApiClient: ApiClient = {
     return sub;
   },
 
-  async submit(submissionId: string): Promise<Submission> {
+  async submit(submissionId: string, options?: { responseToReviewers?: string }): Promise<Submission> {
     await simulateLatency(200, 400);
     const store = loadStore();
     const user = requireAuth(store);
@@ -583,7 +619,11 @@ export const mockApiClient: ApiClient = {
       throw new ApiError("Forbidden", 403, "FORBIDDEN");
     }
 
-    validateStatusTransition(sub, "submitted");
+    if (sub.status === "revisions_requested" && options?.responseToReviewers) {
+      return this.resubmitRevision(submissionId, options.responseToReviewers);
+    }
+
+    validateStatusTransition(sub, "submitted", options);
 
     sub.status = "submitted";
     sub.submittedAt = new Date().toISOString();
@@ -1727,7 +1767,7 @@ export const mockApiClient: ApiClient = {
     const targetUser = store.users.find((u) => u.id === userId);
     if (!targetUser) throw new ApiError("User not found", 404, "NOT_FOUND");
 
-    const oldRole = targetUser.role;
+    const oldRole = targetUser.role ?? "author";
     targetUser.role = role;
 
     recordAuditEntry(

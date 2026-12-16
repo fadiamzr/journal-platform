@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Link, useRouter } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
 import { useSession } from "@/lib/auth/session-context";
+import { LiveConfigError } from "@/components/auth/LiveConfigError";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -15,13 +16,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertCircle, UserPlus, Info } from "lucide-react";
+import { AlertCircle, UserPlus, Info, MailCheck, ArrowLeft } from "lucide-react";
 
 export default function RegisterPage() {
   const t = useTranslations("auth");
   const currentLocale = useLocale() as "en" | "fr" | "ar";
   const router = useRouter();
-  const { register } = useSession();
+  const { register, liveConfigMissing } = useSession();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -31,13 +32,46 @@ export default function RegisterPage() {
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [awaitingEmailConfirmation, setAwaitingEmailConfirmation] = useState(false);
+
+  if (liveConfigMissing) {
+    return <LiveConfigError />;
+  }
+
+  if (awaitingEmailConfirmation) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="space-y-5 rounded-[3px] border border-success/40 bg-success/5 p-6 text-center"
+      >
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-paper border border-success/30 text-success">
+          <MailCheck className="h-6 w-6" strokeWidth={1.5} />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-lg font-heading font-semibold text-ink">
+            {t("confirmEmailTitle")}
+          </h1>
+          <p className="text-xs text-muted font-body leading-relaxed">
+            {t("confirmEmailDesc", { email })}
+          </p>
+        </div>
+        <Link href="/login" className="block pt-1">
+          <Button variant="outline" size="sm" className="w-full text-xs">
+            <ArrowLeft className="h-3.5 w-3.5 me-1.5 rtl:rotate-180" />
+            <span>{t("backToSignIn")}</span>
+          </Button>
+        </Link>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (!agreeTerms) {
-      setError("Please agree to the journal's ethical policies to proceed.");
+      setError(t("agreeTermsRequired"));
       return;
     }
 
@@ -48,16 +82,21 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      await register({
+      const registered = await register({
         fullName,
         email,
         password,
         preferredLocale,
         affiliation: affiliation || undefined,
       });
-      router.push("/portal");
+
+      if (registered.emailConfirmed === false) {
+        setAwaitingEmailConfirmation(true);
+      } else {
+        router.push("/portal");
+      }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Registration failed.";
+      const msg = err instanceof Error ? err.message : t("registrationFailed");
       setError(msg);
     } finally {
       setLoading(false);
@@ -192,7 +231,7 @@ export default function RegisterPage() {
           size="sm"
         >
           <UserPlus className="h-3.5 w-3.5 me-1.5" />
-          <span>{loading ? "Registering…" : t("registerButton")}</span>
+          <span>{loading ? t("registering") : t("registerButton")}</span>
         </Button>
       </form>
 

@@ -60,11 +60,39 @@ export class ApiError extends Error {
     message: string,
     public status: number = 400,
     public code: string = "BAD_REQUEST",
-    public details?: unknown
+    public details?: unknown,
+    public requestId?: string
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+export class NotAvailableYetError extends ApiError {
+  constructor(public operationName: string) {
+    super(
+      `Operation "${operationName}" is not available yet in live mode.`,
+      501,
+      "NOT_AVAILABLE_YET"
+    );
+    this.name = "NotAvailableYetError";
+  }
+}
+
+export { NotAvailableYetError as NotAvailableYet };
+
+export interface UploadFileOptions {
+  onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+}
+
+export interface SubmitOptions {
+  responseToReviewers?: string;
+}
+
+export interface FileDownloadUrlResult {
+  url: string;
+  expiresIn: number;
 }
 
 export interface ArticleFilters {
@@ -103,6 +131,7 @@ export interface ApiClient {
   signIn(credentials: SignInCredentials): Promise<User>;
   signOut(): Promise<void>;
   getSession(): Promise<User | null>;
+  getCurrentUser?(): Promise<User | null>;
   register(payload: {
     fullName: string;
     email: string;
@@ -110,6 +139,8 @@ export interface ApiClient {
     preferredLocale?: Locale;
     affiliation?: string;
   }): Promise<User>;
+  requestPasswordReset?(email: string): Promise<void>;
+  resetPassword?(newPassword: string): Promise<void>;
   updateProfile(userId: string, payload: UserProfileUpdate): Promise<User>;
   changePassword(userId: string, payload: { currentPassword?: string; newPassword?: string }): Promise<void>;
   getNotifications(): Promise<Notification[]>;
@@ -117,14 +148,31 @@ export interface ApiClient {
   markAllNotificationsAsRead(): Promise<void>;
 
   // ── Author Portal Operations ─────────────────────────────────────────────────
-  listMySubmissions(): Promise<Submission[]>;
+  listMySubmissions(filters?: { status?: string; limit?: number; offset?: number }): Promise<Submission[]>;
   createDraft(payload: CreateDraftPayload): Promise<Submission>;
   saveDraft(submissionId: string, payload: Partial<Submission>): Promise<Submission>;
   deleteDraft(submissionId: string): Promise<void>;
   getSubmission(id: string): Promise<Submission | null>;
-  uploadManuscript(submissionId: string, file: File | { name: string; size: number }): Promise<Submission>;
-  uploadBlindCopy(submissionId: string, file: File | { name: string; size: number }): Promise<Submission>;
-  replaceBlindCopy(submissionId: string, file: File | { name: string; size: number }): Promise<Submission>;
+  uploadManuscript(
+    submissionId: string,
+    file: File | { name: string; size: number },
+    options?: UploadFileOptions
+  ): Promise<Submission>;
+  uploadBlindCopy(
+    submissionId: string,
+    file: File | { name: string; size: number },
+    options?: UploadFileOptions
+  ): Promise<Submission>;
+  replaceBlindCopy(
+    submissionId: string,
+    file: File | { name: string; size: number },
+    options?: UploadFileOptions
+  ): Promise<Submission>;
+  getFileUrl(
+    submissionId: string,
+    kind: "manuscript" | "blind-copy",
+    round?: number
+  ): Promise<FileDownloadUrlResult>;
   runExtraction(submissionId: string): Promise<ExtractionResult>;
   getExtraction(submissionId: string): Promise<ExtractionResult>;
   updateMetadata(
@@ -137,7 +185,7 @@ export interface ApiClient {
     }
   ): Promise<Submission>;
   updateAuthors(submissionId: string, authors: Author[]): Promise<Submission>;
-  submit(submissionId: string): Promise<Submission>;
+  submit(submissionId: string, options?: SubmitOptions): Promise<Submission>;
   getFeedback(submissionId: string): Promise<AuthorFeedbackView | null>;
   resubmitRevision(submissionId: string, responseToReviewers: string): Promise<Submission>;
 

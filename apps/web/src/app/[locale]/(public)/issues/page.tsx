@@ -1,5 +1,5 @@
 import React from "react";
-import { api } from "@/lib/api";
+import { publicCatalogApi } from "@/lib/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -15,7 +15,7 @@ export default async function ArchivePage({
   setRequestLocale(locale);
 
   const t = await getTranslations({ locale, namespace: "archive" });
-  const issues = await api.listIssues();
+  const issues = await publicCatalogApi.listIssues();
 
   return (
     <div className="space-y-10 pb-12">

@@ -264,7 +264,7 @@ export default function AuthorSubmissionDetailPage({
 
   return (
     <PortalLayout
-      allowedRoles={["author", "editor", "admin"]}
+      allowedRoles={["author", "reviewer", "editor", "admin"]}
       breadcrumbs={[
         { label: tNav("authorSubmissions"), href: "/author" },
         { label: primaryTitle },
