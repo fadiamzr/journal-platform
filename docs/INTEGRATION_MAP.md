@@ -7,6 +7,9 @@ This document provides a comprehensive operational gap analysis bridging the Nex
 
 ---
 
+> [!NOTE]
+> **Status (2026-12-18)**: packages 1-4 are built (branch `live-full-backend`). Every operation below marked `MISSING` now exists, except outgoing e-mail delivery (templates are stored; notifications are in-app) and demo reset (mock only). Exact routes: `docs/API.md` "Packages 1-4"; live status: `docs/LIVE_MODE.md`. Paths differ from this plan in a few places: public reads are under `/public/*`, reviewer candidates take `submission_id`, and there is no `/me/preferences` (preferences go through `PATCH /me/profile`).
+
 ## 1. Executive Summary & Readiness Metrics
 
 **Old counts (pre-correction):** 50 total — 16 EXISTS, 34 MISSING (32%)

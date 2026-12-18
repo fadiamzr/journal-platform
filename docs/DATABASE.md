@@ -106,6 +106,20 @@ erDiagram
 
 ---
 
+## Tables added in packages 1-4 (migrations 20261218*)
+
+| Table / object | Purpose | Access |
+|---|---|---|
+| `reviewer_assignments.decline_reason`, `completed_at` | Decline reason, completion time | as before |
+| `assignment_extension_requests`, `assignment_conflict_reports` | Reviewer extension requests, recusals | reviewer own rows, editors all; backend writes |
+| `notifications` | In-app notifications (event key + link) | owner select / update `read_at`; backend inserts |
+| `submissions.decision_note`, `published_pdf_path` | Decision letter, public PDF path | guarded by `private.guard_submission_editorial()` (editors without COI only) |
+| `editor_notes` | Confidential notes | editors/admins without COI |
+| `reminders_log` | Reminder cooldown | editors select; backend writes |
+| `public.publish_issue(uuid)` | Atomic publish | editors/admins (security definer) |
+| `user_profiles.is_active`, `notification_preferences` | Deactivation flag, preferences | owner may update preferences |
+| `journal_settings`, `email_templates`, `audit_log` | Settings, templates, audit trail | settings readable by authenticated; admin writes; audit admin-read, backend-write |
+
 ## Enum Values
 
 | Enum | Values |

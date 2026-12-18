@@ -194,7 +194,7 @@ export default function ReviewerDashboardPage() {
       : completed;
 
   return (
-    <PortalLayout allowedRoles={["reviewer", "editor", "admin"]}>
+    <PortalLayout allowedRoles={["author", "reviewer", "editor", "admin"]}>
       {!isOperationAvailable("listAssignments") && <ComingSoon role="reviewer" />}
       {isOperationAvailable("listAssignments") && (
         <div className="space-y-6">

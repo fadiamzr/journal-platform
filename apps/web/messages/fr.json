@@ -617,7 +617,9 @@
       "zoomIn": "Zoomer",
       "zoomOut": "Dézoomer",
       "fitWidth": "Ajuster la largeur",
-      "fullscreen": "Plein écran"
+      "fullscreen": "Plein écran",
+      "blindCopyLabel": "Manuscrit anonymisé",
+      "blindCopyUnavailable": "Le manuscrit anonymisé sera disponible dès que vous aurez accepté l'invitation et que la rédaction l'aura vérifié."
     },
     "guidelines": {
       "title": "Directives d'évaluation et grille de notation",
@@ -914,5 +916,100 @@
     "reactivateConfirmDesc": "L'utilisateur retrouvera l'accès à son portail et à ses permissions.",
     "papersCount": "{submissions} soumissions, {reviews} évaluations",
     "daysUnit": "jours"
+  },
+  "liveKeys": {
+    "notifications": {
+      "invitation_accepted_title": "Invitation acceptée",
+      "invitation_accepted_message": "Un évaluateur a accepté une invitation.",
+      "invitation_declined_title": "Invitation déclinée",
+      "invitation_declined_message": "Un évaluateur a décliné une invitation.",
+      "review_submitted_title": "Évaluation soumise",
+      "review_submitted_message": "Un évaluateur a soumis son évaluation.",
+      "extension_requested_title": "Prolongation demandée",
+      "extension_requested_message": "Un évaluateur demande un délai supplémentaire.",
+      "reviewer_conflict_title": "Évaluateur récusé",
+      "reviewer_conflict_message": "Un évaluateur a signalé un conflit d'intérêts.",
+      "review_invited_title": "Nouvelle invitation à évaluer",
+      "review_invited_message": "Vous êtes invité à évaluer un manuscrit.",
+      "review_reminder_title": "Rappel d'évaluation",
+      "review_reminder_message": "La rédaction vous rappelle votre évaluation en cours.",
+      "due_date_changed_title": "Échéance modifiée",
+      "due_date_changed_message": "L'échéance d'une de vos évaluations a été modifiée.",
+      "assignment_removed_title": "Invitation retirée",
+      "assignment_removed_message": "La rédaction a retiré une invitation à évaluer.",
+      "submission_received_title": "Nouvelle soumission",
+      "submission_received_message": "Un manuscrit a été soumis et attend vérification.",
+      "review_started_title": "Évaluation par les pairs lancée",
+      "review_started_message": "Votre manuscrit a été envoyé en évaluation.",
+      "decision_made_title": "Décision éditoriale",
+      "decision_made_message": "Une décision a été prise sur votre manuscrit.",
+      "blind_copy_returned_title": "Copie anonymisée renvoyée",
+      "blind_copy_returned_message": "Veuillez corriger la copie anonymisée de votre manuscrit.",
+      "article_published_title": "Article publié",
+      "article_published_message": "Votre article est maintenant publié.",
+      "role_changed_title": "Rôle modifié",
+      "role_changed_message": "Votre rôle a changé. Déconnectez-vous puis reconnectez-vous pour l'appliquer."
+    },
+    "attention": {
+      "blind_copy_unverified": "Copie anonymisée à vérifier",
+      "ready_to_start_review": "Copie vérifiée : prêt pour l'évaluation",
+      "no_reviewers": "En évaluation sans évaluateur",
+      "review_overdue": "Une évaluation est en retard",
+      "decision_pending": "Évaluations reçues : décision attendue",
+      "extension_requested": "Un évaluateur demande une prolongation",
+      "reviewer_recused": "Évaluateur récusé : inviter un autre",
+      "accepted_unscheduled": "Accepté, pas encore dans un numéro"
+    },
+    "activity": {
+      "status_draft": "Brouillon créé",
+      "status_submitted": "Soumis",
+      "status_in_review": "Envoyé en évaluation",
+      "status_revisions_requested": "Révisions demandées",
+      "status_accepted": "Accepté",
+      "status_rejected": "Non retenu",
+      "status_published": "Publié"
+    },
+    "checklist": {
+      "has_articles": "Le numéro contient au moins un article",
+      "all_accepted": "Tous les articles sont acceptés",
+      "manuscripts_present": "Chaque article a son PDF final",
+      "no_conflict": "Vous n'êtes auteur d'aucun article du numéro",
+      "issue_title": "Le numéro a un titre",
+      "dois": "Chaque article a un DOI"
+    },
+    "conflicts": {
+      "is_author": "Auteur de cette soumission",
+      "co_author": "Coauteur déclaré",
+      "already_invited": "Déjà invité pour ce tour"
+    },
+    "audit": {
+      "user_role_changed": "Rôle modifié",
+      "user_invited": "Utilisateur invité",
+      "user_deactivated": "Utilisateur désactivé",
+      "user_reactivated": "Utilisateur réactivé",
+      "settings_updated": "Paramètres modifiés",
+      "template_updated": "Modèle de courriel modifié",
+      "submission_desk_rejected": "Refus sans évaluation",
+      "submission_decision": "Décision éditoriale",
+      "assignment_invited": "Évaluateur invité",
+      "issue_published": "Numéro publié",
+      "submission_submitted": "Soumission : soumise",
+      "submission_in_review": "Soumission : en évaluation",
+      "submission_revisions_requested": "Soumission : révisions demandées",
+      "submission_accepted": "Soumission : acceptée",
+      "submission_rejected": "Soumission : non retenue",
+      "submission_published": "Soumission : publiée"
+    },
+    "pages": {
+      "submissionNotFound": "Soumission introuvable.",
+      "issueNotFound": "Numéro introuvable.",
+      "loadFailed": "Impossible de charger les données. Veuillez réessayer.",
+      "profileUpdateFailed": "Échec de la mise à jour du profil. Veuillez réessayer.",
+      "issueCrumb": "Vol. {volume}, n° {number}",
+      "issue": "Numéro",
+      "backToIssues": "Retour aux numéros",
+      "issueBuilder": "Composition du numéro",
+      "issueBuilderFor": "Composition : volume {volume}, numéro {number} ({year})"
+    }
   }
 }

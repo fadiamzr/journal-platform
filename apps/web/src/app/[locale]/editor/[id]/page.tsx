@@ -29,7 +29,9 @@ export default function EditorSubmissionDetailPage({
   const submissionId = resolvedParams.id;
   const locale = useLocale() as Locale;
   const { user } = useSession();
+  const tPages = useTranslations("liveKeys.pages");
   const tCommon = useTranslations("common");
+  const tNav = useTranslations("portalNav");
 
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [assignments, setAssignments] = useState<ReviewAssignment[]>([]);
@@ -43,7 +45,7 @@ export default function EditorSubmissionDetailPage({
       setError(null);
       const sub = await api.getSubmissionAdmin(submissionId);
       if (!sub) {
-        setError("Submission not found.");
+        setError(tPages("submissionNotFound"));
         return;
       }
       setSubmission(sub);
@@ -60,7 +62,7 @@ export default function EditorSubmissionDetailPage({
     } finally {
       setIsLoading(false);
     }
-  }, [submissionId]);
+  }, [submissionId, tPages]);
 
   useEffect(() => {
     loadData();
@@ -124,7 +126,7 @@ export default function EditorSubmissionDetailPage({
     <PortalLayout
       allowedRoles={["editor", "admin"]}
       breadcrumbs={[
-        { label: "Dashboard", href: "/editor" },
+        { label: tNav("editorDashboard"), href: "/editor" },
         { label: "Pipeline", href: "/editor/pipeline" },
         { label: submission?.id || "Manuscript" },
       ]}

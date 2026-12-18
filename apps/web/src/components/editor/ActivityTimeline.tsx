@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { keyLabel } from "@/lib/i18n/key-label";
 import { useTranslations, useLocale } from "next-intl";
 import type { ActivityEvent, Locale } from "@/lib/domain/types";
 import { Link } from "@/i18n/routing";
@@ -11,6 +12,7 @@ interface ActivityTimelineProps {
 }
 
 export function ActivityTimeline({ events }: ActivityTimelineProps) {
+  const tEvents = useTranslations("liveKeys.activity");
   const t = useTranslations("editorDashboard");
   const locale = useLocale() as Locale;
 
@@ -65,7 +67,7 @@ export function ActivityTimeline({ events }: ActivityTimelineProps) {
                 </div>
 
                 <p className="text-xs font-semibold text-ink leading-snug">
-                  {ev.event.replace(/_/g, " ").toUpperCase()}
+                  {tEvents.has(ev.event) ? keyLabel(tEvents, ev.event) : ev.event.replace(/_/g, " ").toUpperCase()}
                 </p>
 
                 {subTitle && (

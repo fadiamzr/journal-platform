@@ -25,12 +25,12 @@ export function isMockMode(): boolean {
  * it is backed by a live FastAPI / Supabase endpoint today.
  */
 export const LIVE_CAPABILITIES = {
-  // Public Site & Discovery (stays on mock catalog in Package 0)
-  listIssues: false,
-  getIssue: false,
-  listArticles: false,
-  getArticle: false,
-  searchArticles: false,
+  // Public Site & Discovery (GET /public/*)
+  listIssues: true,
+  getIssue: true,
+  listArticles: true,
+  getArticle: true,
+  searchArticles: true,
 
   // Authentication & Session (Supabase Auth + GET /me)
   signIn: true,
@@ -39,17 +39,17 @@ export const LIVE_CAPABILITIES = {
   register: true,
   requestPasswordReset: true,
   resetPassword: true,
-  updateProfile: false,
-  changePassword: false,
-  getNotifications: false,
-  markNotificationAsRead: false,
-  markAllNotificationsAsRead: false,
+  updateProfile: true,
+  changePassword: true,
+  getNotifications: true,
+  markNotificationAsRead: true,
+  markAllNotificationsAsRead: true,
 
   // Author Portal & Submission Lifecycle
   listMySubmissions: true,
   createDraft: true,
   saveDraft: true, // Maps to PUT /submissions/{id}/metadata & PUT /submissions/{id}/authors
-  deleteDraft: false,
+  deleteDraft: true,
   getSubmission: true,
   uploadManuscript: true,
   uploadBlindCopy: true,
@@ -60,66 +60,66 @@ export const LIVE_CAPABILITIES = {
   updateMetadata: true,
   updateAuthors: true,
   submit: true,
-  getFeedback: false,
+  getFeedback: true,
   resubmitRevision: true, // Uses POST /submissions/{id}/submit with response_to_reviewers
 
-  // Reviewer Workspace (Package 1 — not in backend yet)
-  listAssignments: false,
-  getAssignment: false,
-  respondToInvitation: false,
-  requestDueDateExtension: false,
-  reportConflict: false,
-  getReview: false,
-  saveReviewDraft: false,
-  submitReview: false,
+  // Reviewer Workspace (/reviewer/*)
+  listAssignments: true,
+  getAssignment: true,
+  respondToInvitation: true,
+  requestDueDateExtension: true,
+  reportConflict: true,
+  getReview: true,
+  saveReviewDraft: true,
+  submitReview: true,
 
   // Editor Dashboard & Pipeline
-  getEditorDashboardStats: false,
-  getAttentionList: false,
-  getEditorActivity: false,
-  listPipeline: true, // Uses GET /submissions (all for editor/admin)
-  listEditorSubmissions: true, // Uses GET /submissions with client-side derived summary
+  getEditorDashboardStats: true,
+  getAttentionList: true,
+  getEditorActivity: true,
+  listPipeline: true, // GET /editor/submissions
+  listEditorSubmissions: true, // GET /editor/submissions (enriched)
   getSubmissionAdmin: true, // Uses GET /submissions/{id}
   verifyBlindCopy: true,
   rejectBlindCopy: true,
-  deskReject: false,
+  deskReject: true,
   startReview: true,
-  listReviewerCandidates: false,
-  assignReviewer: false,
-  sendReminder: false,
-  extendDeadline: false,
-  removeAssignment: false,
-  getReviews: false,
-  getEditorReviews: false,
-  decide: false,
-  addEditorNote: false,
-  getEditorNotes: false,
-  deleteEditorNote: false,
+  listReviewerCandidates: true,
+  assignReviewer: true,
+  sendReminder: true,
+  extendDeadline: true,
+  removeAssignment: true,
+  getReviews: true,
+  getEditorReviews: true,
+  decide: true,
+  addEditorNote: true,
+  getEditorNotes: true,
+  deleteEditorNote: true,
 
-  // Issues & Publishing (Package 3 — not in backend yet)
-  listIssuesAdmin: false,
-  createIssue: false,
-  addToIssue: false,
-  removeFromIssue: false,
-  reorderIssue: false,
-  publishIssue: false,
-  getPublishChecklist: false,
-  updateArticleMetadata: false,
+  // Issues & Publishing (/editor/issues/*)
+  listIssuesAdmin: true,
+  createIssue: true,
+  addToIssue: true,
+  removeFromIssue: true,
+  reorderIssue: true,
+  publishIssue: true,
+  getPublishChecklist: true,
+  updateArticleMetadata: true,
 
-  // Admin Operations (Package 4 — not in backend yet)
-  getAdminStats: false,
-  listUsers: false,
-  setUserRole: false,
-  inviteUser: false,
-  deactivateUser: false,
-  reactivateUser: false,
-  getUserActivity: false,
-  getSettings: false,
-  updateSettings: false,
-  getAuditLog: false,
-  getEmailTemplates: false,
-  updateEmailTemplate: false,
-  resetDemoData: false,
+  // Admin Operations (/admin/*)
+  getAdminStats: true,
+  listUsers: true,
+  setUserRole: true,
+  inviteUser: true,
+  deactivateUser: true,
+  reactivateUser: true,
+  getUserActivity: true,
+  getSettings: true,
+  updateSettings: true,
+  getAuditLog: true,
+  getEmailTemplates: true,
+  updateEmailTemplate: true,
+  resetDemoData: false, // demo data exists only in mock mode
 } as const;
 
 export type CapabilityKey = keyof typeof LIVE_CAPABILITIES;

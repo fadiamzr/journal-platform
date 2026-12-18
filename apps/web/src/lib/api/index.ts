@@ -11,13 +11,12 @@ export const api: ApiClient = getApiMode() === "live" ? liveApiClient : mockApiC
 
 /**
  * Public reader catalog API (issues, articles, search).
- * Stays backed by mock catalog in Package 0 until public read endpoints exist in Package 3,
- * while liveApiClient itself strictly throws NotAvailableYetError on those methods.
+ * Live mode reads the real published catalog (GET /public/*); mock mode the seed catalog.
  */
 export const publicCatalogApi: Pick<
   ApiClient,
   "listIssues" | "getIssue" | "listArticles" | "getArticle" | "searchArticles"
-> = mockApiClient;
+> = api;
 
 export * from "./client";
 export * from "./capabilities";

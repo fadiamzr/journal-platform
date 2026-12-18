@@ -46,6 +46,7 @@ import { ComingSoonLive } from "@/components/portal/ComingSoonLive";
 import { AccountNotReady } from "@/components/portal/AccountNotReady";
 import { LiveConfigError } from "@/components/auth/LiveConfigError";
 import { PortalLayout } from "@/components/layout/PortalLayout";
+import { LiveGate } from "@/components/portal/LiveGate";
 import { PipelineCard } from "@/components/editor/PipelineCard";
 import ResetPasswordPage from "@/app/[locale]/(auth)/reset-password/page";
 import AdminOverviewPage from "@/app/[locale]/admin/page";
@@ -95,50 +96,111 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Live mode: pages without a backend show ComingSoonLive and call no API", () => {
+describe("Live mode: Package 1-4 pages load real data instead of ComingSoonLive", () => {
   it("runs in live mode", () => {
     expect(isLiveMode()).toBe(true);
   });
 
-  const idParams = Promise.resolve({ id: "x", assignmentId: "x", locale: "en" });
+  // A params promise React.use() can read synchronously (already fulfilled).
+  const idParams = () => {
+    const value = { id: "x", assignmentId: "x", locale: "en" };
+    return Object.assign(Promise.resolve(value), { status: "fulfilled", value });
+  };
 
-  const cases: Array<[string, () => React.ReactElement, Role]> = [
-    ["/admin", () => <AdminOverviewPage />, "admin"],
-    ["/admin/users", () => <AdminUsersPage />, "admin"],
-    ["/admin/settings", () => <AdminSettingsPage />, "admin"],
-    ["/admin/audit", () => <AdminAuditPage />, "admin"],
-    ["/editor/issues", () => <EditorIssuesPage />, "editor"],
+  // [path, page, role, API method the page must call to load its data (null: session only)]
+  const cases: Array<[string, () => React.ReactElement, Role, string | null]> = [
+    ["/admin", () => <AdminOverviewPage />, "admin", "getAdminStats"],
+    ["/admin/users", () => <AdminUsersPage />, "admin", "listUsers"],
+    ["/admin/settings", () => <AdminSettingsPage />, "admin", "getSettings"],
+    ["/admin/audit", () => <AdminAuditPage />, "admin", "getAuditLog"],
+    ["/editor/issues", () => <EditorIssuesPage />, "editor", "listIssuesAdmin"],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ["/editor/issues/[id]", () => <EditorIssueDetailPage params={idParams as any} />, "editor"],
-    ["/editor/reviewers", () => <EditorReviewersPage />, "editor"],
+    ["/editor/issues/[id]", () => <EditorIssueDetailPage params={idParams() as any} />, "editor", "listIssuesAdmin"],
+    ["/editor/reviewers", () => <EditorReviewersPage />, "editor", "listReviewerCandidates"],
+    // Any user may be invited as a reviewer: an author reaches the review workspace.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ["/reviewer/[assignmentId]", () => <ReviewWorkspacePage params={idParams as any} />, "editor"],
-    ["/reviewer/profile", () => <ReviewerProfilePage />, "editor"],
-    ["/author/profile", () => <AuthorProfilePage />, "author"],
+    ["/reviewer/[assignmentId]", () => <ReviewWorkspacePage params={idParams() as any} />, "author", "getAssignment"],
+    ["/reviewer/profile", () => <ReviewerProfilePage />, "editor", null],
+    ["/author/profile", () => <AuthorProfilePage />, "author", null],
   ];
 
-  it.each(cases)("%s", async (_path, page, role) => {
+  it.each(cases)("%s", async (_path, page, role, primary) => {
     session.value.user = makeUser(role);
-    const spies = (
-      [
-        "getAdminStats",
-        "getAuditLog",
-        "listUsers",
-        "getSettings",
-        "listIssuesAdmin",
-        "getIssue",
-        "listPipeline",
-        "listReviewerCandidates",
-        "getAssignment",
-        "getReview",
-        "updateProfile",
-      ] as const
-    ).map((m) => vi.spyOn(api, m));
+    const defaults: Record<string, unknown> = {
+      getAdminStats: {
+        totalUsers: 0,
+        totalSubmissions: 0,
+        totalArticles: 0,
+        totalIssues: 0,
+        usersThisMonth: 0,
+        submissionsThisMonth: 0,
+      },
+      getAuditLog: [],
+      listUsers: [],
+      getSettings: {
+        journalName: "J",
+        issnPrint: "",
+        issnOnline: "",
+        publisherName: "",
+        contactEmail: "",
+        allowOpenSubmissions: true,
+        defaultRoundDurationDays: 21,
+        requiredReviewsPerRound: 2,
+        blindMode: "double_blind",
+      },
+      getEmailTemplates: [],
+      listIssuesAdmin: [],
+      listPipeline: [],
+      listEditorSubmissions: [],
+      listReviewerCandidates: [],
+      getAssignment: null,
+      getReview: null,
+      getNotifications: [],
+    };
+    const spies = Object.fromEntries(
+      Object.entries(defaults).map(([m, v]) => [
+        m,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        vi.spyOn(api, m as any).mockResolvedValue(v as never),
+      ])
+    );
+    fetchMock.mockResolvedValue(new Response("[]", { status: 200 }));
+    // Radix primitives (tabs, switches) need ResizeObserver, which jsdom lacks.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
 
-    renderUi(page());
+    // Pages read their route params with React.use(), which suspends once.
+    renderUi(<React.Suspense fallback={null}>{page()}</React.Suspense>);
 
-    expect(await screen.findByText(COMING_SOON_LIVE_TITLE)).toBeInTheDocument();
-    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    if (primary) {
+      await vi.waitFor(() => expect(spies[primary]).toHaveBeenCalled(), { timeout: 3000 });
+    }
+    expect(screen.queryByText(COMING_SOON_LIVE_TITLE)).not.toBeInTheDocument();
+    // Live mode never falls back to the mock store or demo personas.
+    for (const name of ["Harriet Vance", "Arthur Pendelton", "Hélène Vance", "Tariq Al-Mansoor"]) {
+      expect(screen.queryByText(new RegExp(name))).not.toBeInTheDocument();
+    }
+  });
+});
+
+describe("Live mode: LiveGate still blocks operations without a backend", () => {
+  it("shows ComingSoonLive and never mounts the page body", () => {
+    session.value.user = makeUser("admin");
+    const body = vi.fn(() => <p>body</p>);
+    const Body = () => body();
+    renderUi(
+      <LiveGate operation="resetDemoData" allowedRoles={["admin"]}>
+        <Body />
+      </LiveGate>
+    );
+    expect(screen.getByText(COMING_SOON_LIVE_TITLE)).toBeInTheDocument();
+    expect(body).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

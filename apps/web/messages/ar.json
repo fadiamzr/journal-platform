@@ -617,7 +617,9 @@
       "zoomIn": "تكبير",
       "zoomOut": "تصغير",
       "fitWidth": "ملاءمة العرض",
-      "fullscreen": "ملء الشاشة"
+      "fullscreen": "ملء الشاشة",
+      "blindCopyLabel": "المخطوطة مجهولة الهوية",
+      "blindCopyUnavailable": "تتاح المخطوطة مجهولة الهوية بعد قبولك الدعوة وتحقق هيئة التحرير منها."
     },
     "guidelines": {
       "title": "دليل التحكيم ومعايير تقييم الأبحاث",
@@ -914,5 +916,100 @@
     "reactivateConfirmDesc": "سيستعيد المستخدم الوصول إلى بوابته وصلاحياته.",
     "papersCount": "{submissions} تقديمات، {reviews} مراجعات",
     "daysUnit": "أيام"
+  },
+  "liveKeys": {
+    "notifications": {
+      "invitation_accepted_title": "تم قبول الدعوة",
+      "invitation_accepted_message": "قبل أحد المحكّمين دعوة للتحكيم.",
+      "invitation_declined_title": "تم رفض الدعوة",
+      "invitation_declined_message": "رفض أحد المحكّمين دعوة للتحكيم.",
+      "review_submitted_title": "تم إرسال تقرير التحكيم",
+      "review_submitted_message": "أرسل أحد المحكّمين تقرير التحكيم.",
+      "extension_requested_title": "طلب تمديد",
+      "extension_requested_message": "طلب أحد المحكّمين تمديد الموعد النهائي.",
+      "reviewer_conflict_title": "انسحاب محكّم",
+      "reviewer_conflict_message": "أبلغ أحد المحكّمين عن تضارب في المصالح.",
+      "review_invited_title": "دعوة تحكيم جديدة",
+      "review_invited_message": "تمت دعوتك لتحكيم مخطوطة.",
+      "review_reminder_title": "تذكير بالتحكيم",
+      "review_reminder_message": "أرسلت هيئة التحرير تذكيرًا بشأن تحكيمك.",
+      "due_date_changed_title": "تغيّر الموعد النهائي",
+      "due_date_changed_message": "تم تغيير الموعد النهائي لأحد تحكيماتك.",
+      "assignment_removed_title": "سحب مهمة التحكيم",
+      "assignment_removed_message": "سحبت هيئة التحرير إحدى مهام التحكيم.",
+      "submission_received_title": "إرسال جديد",
+      "submission_received_message": "تم إرسال مخطوطة وهي بانتظار التحقق.",
+      "review_started_title": "بدأ التحكيم",
+      "review_started_message": "أُرسلت مخطوطتك إلى التحكيم.",
+      "decision_made_title": "قرار تحريري",
+      "decision_made_message": "صدر قرار بشأن مخطوطتك.",
+      "blind_copy_returned_title": "إعادة النسخة مجهولة الهوية",
+      "blind_copy_returned_message": "يرجى تصحيح النسخة مجهولة الهوية من مخطوطتك.",
+      "article_published_title": "تم نشر المقال",
+      "article_published_message": "مقالك منشور الآن.",
+      "role_changed_title": "تغيّر الدور",
+      "role_changed_message": "تم تغيير دورك. سجّل الخروج ثم الدخول لتطبيقه."
+    },
+    "attention": {
+      "blind_copy_unverified": "النسخة مجهولة الهوية بانتظار التحقق",
+      "ready_to_start_review": "تم التحقق من النسخة: جاهزة لبدء التحكيم",
+      "no_reviewers": "قيد التحكيم دون محكّمين",
+      "review_overdue": "تحكيم متأخر",
+      "decision_pending": "اكتملت التحكيمات: بانتظار القرار",
+      "extension_requested": "طلب محكّم تمديدًا",
+      "reviewer_recused": "انسحب محكّم: ادعُ محكّمًا آخر",
+      "accepted_unscheduled": "مقبول ولم يُدرج في عدد بعد"
+    },
+    "activity": {
+      "status_draft": "تم إنشاء مسودة",
+      "status_submitted": "تم الإرسال",
+      "status_in_review": "أُرسل إلى التحكيم",
+      "status_revisions_requested": "طُلبت تعديلات",
+      "status_accepted": "مقبول",
+      "status_rejected": "مرفوض",
+      "status_published": "منشور"
+    },
+    "checklist": {
+      "has_articles": "يحتوي العدد على مقال واحد على الأقل",
+      "all_accepted": "جميع المقالات مقبولة",
+      "manuscripts_present": "لكل مقال ملف PDF النهائي",
+      "no_conflict": "لست مؤلفًا لأي مقال في هذا العدد",
+      "issue_title": "للعدد عنوان",
+      "dois": "لكل مقال معرّف DOI"
+    },
+    "conflicts": {
+      "is_author": "مؤلف هذا الإرسال",
+      "co_author": "مؤلف مشارك مُصرَّح به",
+      "already_invited": "مدعو بالفعل في هذه الجولة"
+    },
+    "audit": {
+      "user_role_changed": "تغيير الدور",
+      "user_invited": "دعوة مستخدم",
+      "user_deactivated": "تعطيل مستخدم",
+      "user_reactivated": "إعادة تفعيل مستخدم",
+      "settings_updated": "تحديث الإعدادات",
+      "template_updated": "تحديث قالب البريد",
+      "submission_desk_rejected": "رفض مكتبي",
+      "submission_decision": "قرار تحريري",
+      "assignment_invited": "دعوة محكّم",
+      "issue_published": "نشر عدد",
+      "submission_submitted": "إرسال: تم الإرسال",
+      "submission_in_review": "إرسال: قيد التحكيم",
+      "submission_revisions_requested": "إرسال: طُلبت تعديلات",
+      "submission_accepted": "إرسال: مقبول",
+      "submission_rejected": "إرسال: مرفوض",
+      "submission_published": "إرسال: منشور"
+    },
+    "pages": {
+      "submissionNotFound": "الإرسال غير موجود.",
+      "issueNotFound": "العدد غير موجود.",
+      "loadFailed": "تعذر تحميل البيانات. يرجى المحاولة مرة أخرى.",
+      "profileUpdateFailed": "تعذر تحديث الملف الشخصي. يرجى المحاولة مرة أخرى.",
+      "issueCrumb": "المجلد {volume}، العدد {number}",
+      "issue": "العدد",
+      "backToIssues": "العودة إلى الأعداد",
+      "issueBuilder": "إعداد العدد",
+      "issueBuilderFor": "إعداد العدد: المجلد {volume}، العدد {number} ({year})"
+    }
   }
 }

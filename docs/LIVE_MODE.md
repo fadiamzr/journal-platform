@@ -20,13 +20,20 @@ Mock mode stays the default (`NEXT_PUBLIC_API_MODE=mock`) and needs no setup.
 | Editor pipeline list | Yes | `GET /submissions` (all, for editors/admins). Own submissions are flagged as a conflict of interest and their actions are hidden |
 | Editor submission detail | Yes | `GET /submissions/{id}` |
 | Blind copy verify / reject, start review | Yes | `POST .../blind-copy/verify`, `POST .../blind-copy/reject`, `POST .../start-review` |
-| Public site (home, issues, articles, search) | **Mock catalog** | Public read endpoints are not built yet (Package 3) |
-| Editor dashboard, desk reject, reviewers, decisions, notes | No: "not available yet" panel | Package 2 |
-| Reviewer workspace | No: "not available yet" panel | Package 1 |
-| Issues and publishing | No: "not available yet" panel | Package 3 |
-| Admin (users, settings, audit), profile editing | No: "not available yet" panel | Package 4 |
+| Public site (home, issues, articles, search) | Yes | `GET /public/issues`, `/public/issues/{id}`, `/public/articles` (`q`, `issue_id`, `year`, `language`), `/public/articles/{id}`; no token |
+| Editor dashboard, attention list, activity | Yes | `GET /editor/dashboard/stats`, `/editor/dashboard/attention`, `/editor/activity` |
+| Pipeline (enriched) | Yes | `GET /editor/submissions` |
+| Desk reject, decisions, reviews, notes | Yes | `POST .../desk-reject`, `POST .../decide`, `GET .../reviews`, `GET/POST .../notes`, `DELETE /editor/notes/{id}` |
+| Reviewer candidates, assign, remind, due date, remove | Yes | `GET /editor/reviewers/candidates`, `POST .../assignments`, `POST /assignments/{id}/remind`, `PUT /assignments/{id}/due-date`, `DELETE /assignments/{id}` |
+| Reviewer workspace (any role can be invited) | Yes | `/reviewer/assignments/*` (respond, file, review draft/submit, extension, conflict) |
+| Author feedback, delete draft | Yes | `GET /submissions/{id}/feedback`, `DELETE /submissions/{id}` |
+| Issues and publishing | Yes | `/editor/issues/*` (create, add/remove, reorder, DOI, checklist, publish) |
+| Admin (stats, users, roles, invite, deactivate, settings, templates, audit) | Yes | `/admin/*` |
+| Profile and password | Yes | `PATCH /me/profile`; password via Supabase Auth (current password re-checked) |
+| Notifications | Yes, in-app only | `GET /me/notifications`, `POST .../{id}/read`, `POST .../read-all`. No e-mail is sent yet |
+| Reset demo data | No (mock only) | Live data is never reset from the browser |
 
-The single source of truth is `LIVE_CAPABILITIES` in `apps/web/src/lib/api/capabilities.ts`. Pages whose main operation is `false` there are wrapped in `LiveGate` (`components/portal/LiveGate.tsx`). They show `ComingSoonLive` and never call the API. Live mode never shows demo personas.
+The single source of truth is `LIVE_CAPABILITIES` in `apps/web/src/lib/api/capabilities.ts`. Every operation is `true` except `resetDemoData`. Pages are wrapped in `LiveGate` (`components/portal/LiveGate.tsx`). They show `ComingSoonLive` and never call the API. Live mode never shows demo personas.
 
 Live client code: `apps/web/src/lib/api/live/` (`index.ts` client, `auth.ts` Supabase auth, `http.ts` fetch/upload with Bearer token and one refresh-retry on 401, `adapters.ts` JSON mapping).
 
@@ -47,7 +54,11 @@ Live client code: `apps/web/src/lib/api/live/` (`index.ts` client, `auth.ts` Sup
 
 ### API: `apps/api/.env`
 
-See `docs/API.md` §1. For live mode, also set `CORS_ORIGINS=http://localhost:3000`.
+See `docs/API.md` §1. For live mode, also set `CORS_ORIGINS=http://localhost:3000` and `WEB_APP_URL=http://localhost:3000` (redirect target of admin invitations).
+
+### Database
+
+The 20261218* migrations (reviewer workflow, notifications, editorial decisions, publishing, administration) must be pushed before starting the API: `/me` reads the new `user_profiles` columns.
 
 ### Supabase dashboard (hosted dev project)
 

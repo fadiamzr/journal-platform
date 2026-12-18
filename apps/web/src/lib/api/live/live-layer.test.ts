@@ -407,7 +407,8 @@ describe("liveApiClient", () => {
   });
 
   it("throws NotAvailableYet for operations without a backend", async () => {
-    await expect(liveApiClient.listUsers()).rejects.toThrow();
+    // Only demo-data reset has no live backend (live data is never reset from the browser).
+    await expect(liveApiClient.resetDemoData()).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -425,8 +426,7 @@ describe("capabilities", () => {
     for (const k of keys) expect(isOperationAvailable(k, "live")).toBe(LIVE_CAPABILITIES[k]);
   });
 
-  it("matches Package 0 scope: built operations on, unbuilt ones off", () => {
-    // Package 0 scope: these must exist in live mode
+  it("matches the full live scope: every backed operation on, demo reset off", () => {
     for (const k of [
       "signIn",
       "register",
@@ -439,11 +439,7 @@ describe("capabilities", () => {
       "verifyBlindCopy",
       "rejectBlindCopy",
       "startReview",
-    ] as CapabilityKey[]) {
-      expect(LIVE_CAPABILITIES[k]).toBe(true);
-    }
-    // Not built yet (Ground truth): reviews, decisions, notes, issues, admin
-    for (const k of [
+      // Packages 1-4
       "listAssignments",
       "decide",
       "deskReject",
@@ -452,7 +448,9 @@ describe("capabilities", () => {
       "listUsers",
       "getAuditLog",
     ] as CapabilityKey[]) {
-      expect(LIVE_CAPABILITIES[k]).toBe(false);
+      expect(LIVE_CAPABILITIES[k]).toBe(true);
     }
+    // No mock data in live mode: demo reset is the one operation without a backend.
+    expect(keys.filter((k) => !LIVE_CAPABILITIES[k])).toEqual(["resetDemoData"]);
   });
 });

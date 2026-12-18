@@ -4,7 +4,7 @@ import { LiveGate } from "@/components/portal/LiveGate";
 import React, { useState, useEffect, use, useRef } from "react";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
-import { api } from "@/lib/api";
+import { api, isLiveMode } from "@/lib/api";
 import type { ReviewerSubmissionView, Review } from "@/lib/domain/types";
 import { PortalLayout } from "@/components/layout/PortalLayout";
 import { PdfViewer } from "@/components/reviewer/PdfViewer";
@@ -40,6 +40,7 @@ function ReviewWorkspacePageContent({
     null
   );
   const [review, setReview] = useState<Review | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -74,6 +75,15 @@ function ReviewWorkspacePageContent({
 
         setAssignment(asgData);
         setReview(revData);
+        if (
+          isLiveMode() &&
+          asgData.blindCopyVerified &&
+          asgData.assignmentStatus !== "invited" &&
+          api.getAssignmentFileUrl
+        ) {
+          const file = await api.getAssignmentFileUrl(asgData.assignmentId).catch(() => null);
+          setPdfUrl(file?.url);
+        }
       } catch (err) {
         console.error("Failed to load review workspace:", err);
         setNotFound(true);
@@ -140,7 +150,7 @@ function ReviewWorkspacePageContent({
 
   if (loading) {
     return (
-      <PortalLayout allowedRoles={["reviewer", "editor", "admin"]}>
+      <PortalLayout allowedRoles={["author", "reviewer", "editor", "admin"]}>
         <div className="rounded border border-rule bg-paper p-12 text-center text-xs text-muted animate-pulse">
           {tCommon("loading")}
         </div>
@@ -150,7 +160,7 @@ function ReviewWorkspacePageContent({
 
   if (notFound || !assignment) {
     return (
-      <PortalLayout allowedRoles={["reviewer", "editor", "admin"]}>
+      <PortalLayout allowedRoles={["author", "reviewer", "editor", "admin"]}>
         <div className="rounded border border-rule bg-paper p-12 text-center space-y-3">
           <p className="text-sm font-semibold text-ink">Assignment Not Found</p>
           <p className="text-xs text-muted">
@@ -176,7 +186,7 @@ function ReviewWorkspacePageContent({
 
   return (
     <PortalLayout
-      allowedRoles={["reviewer", "editor", "admin"]}
+      allowedRoles={["author", "reviewer", "editor", "admin"]}
       breadcrumbs={
         isFocusMode
           ? undefined
@@ -276,7 +286,7 @@ function ReviewWorkspacePageContent({
           <div className="block lg:hidden h-full overflow-y-auto">
             {mobileActiveTab === "manuscript" ? (
               <PdfViewer
-                src={assignment.anonymizedPath}
+                src={isLiveMode() ? pdfUrl : assignment.anonymizedPath}
                 title={primaryTitle}
                 manuscriptLanguage={assignment.manuscriptLanguage}
                 className="h-full"
@@ -300,7 +310,7 @@ function ReviewWorkspacePageContent({
               className="h-full overflow-hidden"
             >
               <PdfViewer
-                src={assignment.anonymizedPath}
+                src={isLiveMode() ? pdfUrl : assignment.anonymizedPath}
                 title={primaryTitle}
                 manuscriptLanguage={assignment.manuscriptLanguage}
                 className="h-full"
@@ -378,7 +388,7 @@ function ReviewWorkspacePageContent({
 
 export default function ReviewWorkspacePage(props: ReviewWorkspacePageProps) {
   return (
-    <LiveGate operation="getAssignment" allowedRoles={["reviewer", "editor", "admin"]}>
+    <LiveGate operation="getAssignment" allowedRoles={["author", "reviewer", "editor", "admin"]}>
       <ReviewWorkspacePageContent {...props} />
     </LiveGate>
   );

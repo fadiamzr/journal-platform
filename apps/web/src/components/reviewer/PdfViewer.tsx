@@ -13,6 +13,7 @@ import {
   Shield,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isLiveMode } from "@/lib/api/capabilities";
 
 interface PdfViewerProps {
   src?: string;
@@ -42,6 +43,63 @@ export function PdfViewer({
   const resetZoom = () => {
     setZoomLevel(100);
   };
+
+  const toggleFullscreenLive = () => {
+    if (!containerRef.current) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.();
+    } else {
+      containerRef.current.requestFullscreen?.();
+    }
+  };
+
+  // Live mode: the real verified blind copy (short-lived signed URL) in the browser's
+  // own PDF viewer. Never a simulated page.
+  if (isLiveMode()) {
+    return (
+      <div
+        ref={containerRef}
+        className={`flex flex-col h-full bg-paper-alt border border-rule rounded-[3px] overflow-hidden ${className}`}
+      >
+        <div className="flex items-center justify-between gap-2 px-3 py-2 bg-paper border-b border-rule text-xs">
+          <span className="flex items-center gap-1.5 text-accent font-semibold">
+            <Shield className="h-3.5 w-3.5" strokeWidth={1.5} />
+            {t("blindCopyLabel")}
+          </span>
+          {src ? (
+            <div className="flex items-center gap-1">
+              <a
+                href={src}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center h-7 px-2 text-[11px] rounded hover:bg-paper-alt text-muted hover:text-ink gap-1"
+                title={t("downloadAnonymizedPdf")}
+              >
+                <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span className="hidden sm:inline">PDF</span>
+              </a>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={toggleFullscreenLive}
+                aria-label={t("fullscreen")}
+                className="h-7 w-7 p-0 text-muted hover:text-ink"
+              >
+                <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        {src ? (
+          <iframe title={title} src={src} className="flex-1 w-full bg-paper" />
+        ) : (
+          <div className="flex-1 flex items-center justify-center p-6 text-center text-sm text-muted">
+            {t("blindCopyUnavailable")}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const toggleFullscreen = () => {
     if (!containerRef.current) return;

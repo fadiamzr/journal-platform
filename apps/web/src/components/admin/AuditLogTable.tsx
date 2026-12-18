@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { keyLabel } from "@/lib/i18n/key-label";
 import { useTranslations } from "next-intl";
 import { AuditEntry } from "@/lib/domain/types";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,7 @@ interface AuditLogTableProps {
 }
 
 export function AuditLogTable({ entries }: AuditLogTableProps) {
+  const tActions = useTranslations("liveKeys.audit");
   const t = useTranslations("adminPortal");
 
   const [search, setSearch] = useState("");
@@ -150,7 +152,7 @@ export function AuditLogTable({ entries }: AuditLogTableProps) {
                           variant="outline"
                           className={`font-mono text-[11px] border ${getActionBadgeColor(entry.action)}`}
                         >
-                          {entry.action}
+                          {keyLabel(tActions, entry.action)}
                         </Badge>
                       </TableCell>
 

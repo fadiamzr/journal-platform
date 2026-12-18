@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { keyLabel } from "@/lib/i18n/key-label";
 import { useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 import type { ReviewerCandidate } from "@/lib/domain/types";
@@ -32,6 +33,7 @@ export function AssignReviewerDialog({
   round,
   onAssigned,
 }: AssignReviewerDialogProps) {
+  const tConflicts = useTranslations("liveKeys.conflicts");
   const t = useTranslations("assignReviewerDialog");
   const tCommon = useTranslations("common");
 
@@ -155,7 +157,7 @@ export function AssignReviewerDialog({
 
                   {cand.hasConflict && cand.conflictReason && (
                     <p className="text-[11px] text-danger/90 leading-tight pt-1">
-                      {cand.conflictReason}
+                      {keyLabel(tConflicts, cand.conflictReason)}
                     </p>
                   )}
                 </div>

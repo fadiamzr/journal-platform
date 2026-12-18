@@ -192,6 +192,8 @@ export interface ApiClient {
   // ── Reviewer Portal Operations ───────────────────────────────────────────────
   listAssignments(): Promise<ReviewerSubmissionView[]>;
   getAssignment(assignmentId: string): Promise<ReviewerSubmissionView | null>;
+  /** Signed URL of the verified blind copy for an accepted assignment (live mode). */
+  getAssignmentFileUrl?(assignmentId: string): Promise<FileDownloadUrlResult>;
   respondToInvitation(assignmentId: string, accept: boolean, declineReason?: string): Promise<ReviewAssignment>;
   requestDueDateExtension(assignmentId: string, payload: { proposedDate: string; reason: string }): Promise<DueDateExtensionRequest>;
   reportConflict(assignmentId: string, reason: string): Promise<ConflictReport>;

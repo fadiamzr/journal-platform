@@ -100,6 +100,7 @@ export interface JournalSettings {
   defaultRoundDurationDays?: number;
   blindMode?: "double_blind";
   requiredReviewsPerRound?: number;
+  doiPrefix?: string;
 }
 
 export interface ExtractionResult {
@@ -156,6 +157,7 @@ export interface Issue {
   status: IssueStatus;
   publishedAt?: string;
   articles?: Article[];
+  articleCount?: number;
 }
 
 /**
@@ -219,6 +221,8 @@ export interface Notification {
   read: boolean;
   link?: string;
   type?: "submission" | "review" | "system";
+  /** Live mode: stable event key, translated via notificationEvents.<event>. */
+  event?: string;
 }
 
 export interface DueDateExtensionRequest {
@@ -343,6 +347,12 @@ export interface EditorReviewView extends Review {
   assignmentStatus: AssignmentStatus;
   dueAt: string;
   round: number;
+  reviewerId?: string;
+  invitedAt?: string;
+  declineReason?: string;
+  pendingExtension?: { proposedDate: string; reason: string };
+  conflictReported?: boolean;
+  lastReminderAt?: string;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

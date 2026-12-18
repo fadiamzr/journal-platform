@@ -617,7 +617,9 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "fitWidth": "Fit width",
-      "fullscreen": "Full screen"
+      "fullscreen": "Full screen",
+      "blindCopyLabel": "Anonymized manuscript",
+      "blindCopyUnavailable": "The anonymized manuscript becomes available once you accept the invitation and the editorial office has verified it."
     },
     "guidelines": {
       "title": "Peer Review Guidelines & Evaluation Rubric",
@@ -914,5 +916,100 @@
     "reactivateConfirmDesc": "The user will regain access to their portal and permissions.",
     "papersCount": "{submissions} submissions, {reviews} reviews",
     "daysUnit": "days"
+  },
+  "liveKeys": {
+    "notifications": {
+      "invitation_accepted_title": "Invitation accepted",
+      "invitation_accepted_message": "A reviewer accepted a review invitation.",
+      "invitation_declined_title": "Invitation declined",
+      "invitation_declined_message": "A reviewer declined a review invitation.",
+      "review_submitted_title": "Review submitted",
+      "review_submitted_message": "A reviewer submitted a review.",
+      "extension_requested_title": "Extension requested",
+      "extension_requested_message": "A reviewer asked for a later due date.",
+      "reviewer_conflict_title": "Reviewer recused",
+      "reviewer_conflict_message": "A reviewer reported a conflict of interest.",
+      "review_invited_title": "New review invitation",
+      "review_invited_message": "You have been invited to review a manuscript.",
+      "review_reminder_title": "Review reminder",
+      "review_reminder_message": "The editorial office sent a reminder about your review.",
+      "due_date_changed_title": "Due date changed",
+      "due_date_changed_message": "The due date of one of your reviews was changed.",
+      "assignment_removed_title": "Assignment withdrawn",
+      "assignment_removed_message": "The editorial office withdrew a review assignment.",
+      "submission_received_title": "New submission",
+      "submission_received_message": "A manuscript was submitted and awaits checks.",
+      "review_started_title": "Peer review started",
+      "review_started_message": "Your manuscript has been sent to peer review.",
+      "decision_made_title": "Editorial decision",
+      "decision_made_message": "A decision has been made on your manuscript.",
+      "blind_copy_returned_title": "Blind copy returned",
+      "blind_copy_returned_message": "Please fix the anonymized copy of your manuscript.",
+      "article_published_title": "Article published",
+      "article_published_message": "Your article is now published.",
+      "role_changed_title": "Role changed",
+      "role_changed_message": "Your role was changed. Sign out and back in to apply it."
+    },
+    "attention": {
+      "blind_copy_unverified": "Blind copy awaits verification",
+      "ready_to_start_review": "Blind copy verified: ready to start review",
+      "no_reviewers": "In review without reviewers",
+      "review_overdue": "A review is overdue",
+      "decision_pending": "Reviews in: decision pending",
+      "extension_requested": "Reviewer asked for an extension",
+      "reviewer_recused": "Reviewer recused: invite another",
+      "accepted_unscheduled": "Accepted, not yet in an issue"
+    },
+    "activity": {
+      "status_draft": "Draft created",
+      "status_submitted": "Submitted",
+      "status_in_review": "Sent to review",
+      "status_revisions_requested": "Revisions requested",
+      "status_accepted": "Accepted",
+      "status_rejected": "Rejected",
+      "status_published": "Published"
+    },
+    "checklist": {
+      "has_articles": "The issue has at least one article",
+      "all_accepted": "Every article is accepted",
+      "manuscripts_present": "Every article has its final PDF",
+      "no_conflict": "You are not an author in this issue",
+      "issue_title": "The issue has a title",
+      "dois": "Every article has a DOI"
+    },
+    "conflicts": {
+      "is_author": "Author of this submission",
+      "co_author": "Declared co-author",
+      "already_invited": "Already invited this round"
+    },
+    "audit": {
+      "user_role_changed": "Role changed",
+      "user_invited": "User invited",
+      "user_deactivated": "User deactivated",
+      "user_reactivated": "User reactivated",
+      "settings_updated": "Settings updated",
+      "template_updated": "E-mail template updated",
+      "submission_desk_rejected": "Desk rejection",
+      "submission_decision": "Editorial decision",
+      "assignment_invited": "Reviewer invited",
+      "issue_published": "Issue published",
+      "submission_submitted": "Submission: submitted",
+      "submission_in_review": "Submission: in review",
+      "submission_revisions_requested": "Submission: revisions requested",
+      "submission_accepted": "Submission: accepted",
+      "submission_rejected": "Submission: rejected",
+      "submission_published": "Submission: published"
+    },
+    "pages": {
+      "submissionNotFound": "Submission not found.",
+      "issueNotFound": "Issue not found.",
+      "loadFailed": "Could not load the data. Please try again.",
+      "profileUpdateFailed": "Failed to update profile. Please try again.",
+      "issueCrumb": "Vol. {volume}, No. {number}",
+      "issue": "Issue",
+      "backToIssues": "Back to issues",
+      "issueBuilder": "Issue builder",
+      "issueBuilderFor": "Issue builder: Volume {volume}, Issue {number} ({year})"
+    }
   }
 }

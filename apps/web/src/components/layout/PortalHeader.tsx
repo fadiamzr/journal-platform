@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { Link, useRouter, usePathname } from "@/i18n/routing";
+import { keyLabel } from "@/lib/i18n/key-label";
 import { useTranslations } from "next-intl";
 import { brand } from "@/config/brand";
 import { useSession } from "@/lib/auth/session-context";
@@ -42,6 +43,7 @@ const PERSONAS: Array<{ role: Role; label: string }> = [
 ];
 
 export function PortalHeader() {
+  const tEvents = useTranslations("liveKeys.notifications");
   const t = useTranslations("portal");
   const tNav = useTranslations("portalNav");
   const tCommon = useTranslations("common");
@@ -133,6 +135,12 @@ export function PortalHeader() {
       isActive: pathname.startsWith("/author/new"),
     },
     {
+      // Any user may be invited as a reviewer (roles are single-valued).
+      href: "/reviewer",
+      label: tNav("reviewerReviews"),
+      isActive: pathname.startsWith("/reviewer"),
+    },
+    {
       href: "/author/profile",
       label: tNav("authorProfile"),
       isActive: pathname.startsWith("/author/profile"),
@@ -186,6 +194,11 @@ export function PortalHeader() {
       label: tNav("editorReviewers"),
       isActive: pathname.startsWith("/editor/reviewers"),
     },
+    {
+      href: "/reviewer",
+      label: tNav("reviewerReviews"),
+      isActive: pathname === "/reviewer" || /^\/reviewer\/(?!guidelines|profile)/.test(pathname),
+    },
   ];
 
   const adminLinks = [
@@ -213,6 +226,11 @@ export function PortalHeader() {
       href: "/editor",
       label: tNav("editorPortal"),
       isActive: pathname.startsWith("/editor"),
+    },
+    {
+      href: "/reviewer",
+      label: tNav("reviewerReviews"),
+      isActive: pathname === "/reviewer" || /^\/reviewer\/(?!guidelines|profile)/.test(pathname),
     },
   ];
 
@@ -341,7 +359,9 @@ export function PortalHeader() {
                         />
                         <div className="flex-1 space-y-0.5 min-w-0">
                           <div className="text-xs text-ink font-semibold flex items-center justify-between gap-2">
-                            <span className="truncate">{notif.title}</span>
+                            <span className="truncate">
+                              {notif.event ? keyLabel(tEvents, `${notif.event}.title`) : notif.title}
+                            </span>
                             <span className="text-[10px] text-muted font-normal flex-shrink-0">
                               {new Date(notif.createdAt).toLocaleDateString(undefined, {
                                 month: "short",
@@ -350,7 +370,7 @@ export function PortalHeader() {
                             </span>
                           </div>
                           <p className="text-[11px] text-muted line-clamp-2 leading-relaxed">
-                            {notif.message}
+                            {notif.event ? keyLabel(tEvents, `${notif.event}.message`) : notif.message}
                           </p>
                         </div>
                       </div>

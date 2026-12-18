@@ -48,7 +48,7 @@ export default function ReviewerGuidelinesPage() {
 
   return (
     <PortalLayout
-      allowedRoles={["reviewer", "editor", "admin"]}
+      allowedRoles={["author", "reviewer", "editor", "admin"]}
       breadcrumbs={[
         { label: tNav("reviewerReviews"), href: "/reviewer" },
         { label: t("title") },

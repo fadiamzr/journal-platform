@@ -20,6 +20,7 @@ function EditorIssueDetailPageContent({
 }: EditorIssueDetailPageProps) {
   const resolvedParams = use(params);
   const issueId = resolvedParams.id;
+  const tPages = useTranslations("liveKeys.pages");
   const tNav = useTranslations("portalNav");
   const tCommon = useTranslations("common");
 
@@ -41,7 +42,7 @@ function EditorIssueDetailPageContent({
 
       const found = allIssues.find((i) => i.id === issueId);
       if (!found) {
-        setError("Issue not found");
+        setError(tPages("issueNotFound"));
         return;
       }
       setIssue(found);
@@ -55,18 +56,22 @@ function EditorIssueDetailPageContent({
         const unassignedAccepted = allPipeline.filter(
           (s) => s.status === "accepted" && (!s.issueId || s.issueId !== issueId)
         );
-        const assignedSubs = allPipeline.filter(
-          (s) => s.issueId === issueId && s.status === "accepted"
-        );
+        const assignedSubs = allPipeline
+          .filter((s) => s.issueId === issueId && s.status === "accepted")
+          .sort(
+            (a, b) =>
+              (a.articleOrder ?? Number.MAX_SAFE_INTEGER) -
+              (b.articleOrder ?? Number.MAX_SAFE_INTEGER)
+          );
         setAvailableSubmissions(unassignedAccepted);
         setTocItems(assignedSubs);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load issue data");
+      setError(err instanceof Error ? err.message : tPages("loadFailed"));
     } finally {
       setIsLoading(false);
     }
-  }, [issueId]);
+  }, [issueId, tPages]);
 
   useEffect(() => {
     loadData();
@@ -76,9 +81,13 @@ function EditorIssueDetailPageContent({
     <PortalLayout
       allowedRoles={["editor", "admin"]}
       breadcrumbs={[
-        { label: "Dashboard", href: "/editor" },
+        { label: tNav("editorDashboard"), href: "/editor" },
         { label: tNav("editorIssues"), href: "/editor/issues" },
-        { label: issue ? `Vol. ${issue.volume}, No. ${issue.number}` : "Issue" },
+        {
+          label: issue
+            ? tPages("issueCrumb", { volume: issue.volume, number: issue.number })
+            : tPages("issue"),
+        },
       ]}
     >
       <div className="space-y-6">
@@ -88,12 +97,16 @@ function EditorIssueDetailPageContent({
             className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink transition-colors mb-2"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
-            <span>Back to Issues</span>
+            <span>{tPages("backToIssues")}</span>
           </Link>
           <h1 className="text-2xl font-heading font-bold text-ink">
             {issue
-              ? `Issue Builder: Volume ${issue.volume}, Issue ${issue.number} (${issue.year})`
-              : "Issue Builder"}
+              ? tPages("issueBuilderFor", {
+                  volume: issue.volume,
+                  number: issue.number,
+                  year: issue.year,
+                })
+              : tPages("issueBuilder")}
           </h1>
         </div>
 

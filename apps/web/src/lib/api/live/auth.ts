@@ -1,4 +1,10 @@
-import type { Locale, Role, User } from "@/lib/domain/types";
+import type {
+  Locale,
+  NotificationPreferences,
+  Role,
+  User,
+  UserProfileUpdate,
+} from "@/lib/domain/types";
 import { ApiError, type SignInCredentials } from "@/lib/api/client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, SupabaseConfigError } from "@/lib/supabase/config";
@@ -17,6 +23,8 @@ export interface BackendMeResponse {
     full_name?: string;
     affiliation?: string | null;
     orcid?: string | null;
+    notification_preferences?: NotificationPreferences | null;
+    is_active?: boolean;
   } | null;
 }
 
@@ -95,8 +103,54 @@ export function buildUserFromSessionAndMe(
     preferredLocale,
     affiliation: affiliation || undefined,
     orcid: orcid || undefined,
+    notificationPreferences: profile?.notification_preferences ?? undefined,
     emailConfirmed: Boolean(sbUser.email_confirmed_at),
   };
+}
+
+/** PATCH /me/profile (own row; name, affiliation, ORCID, locale, preferences). */
+export async function updateOwnProfile(payload: UserProfileUpdate): Promise<User> {
+  const body: Record<string, unknown> = {};
+  if (payload.fullName !== undefined) body.full_name = payload.fullName;
+  if (payload.affiliation !== undefined) body.affiliation = payload.affiliation;
+  if (payload.orcid !== undefined) body.orcid = payload.orcid;
+  if (payload.preferredLocale !== undefined) body.preferred_locale = payload.preferredLocale;
+  if (payload.notificationPreferences !== undefined) {
+    body.notification_preferences = payload.notificationPreferences;
+  }
+  const me = await liveFetchJson<BackendMeResponse>("/me/profile", { method: "PATCH", body });
+  const supabase = createSupabaseBrowserClient();
+  const { data } = await supabase.auth.getSession();
+  if (!data.session?.user) {
+    throw new ApiError("Not signed in", 401, "UNAUTHORIZED");
+  }
+  return buildUserFromSessionAndMe(data.session.user, data.session.access_token, me);
+}
+
+/**
+ * Re-checks the current password with Supabase Auth, then sets the new one.
+ * No backend proxy: passwords only ever go to Supabase Auth.
+ */
+export async function changeOwnPassword(payload: {
+  currentPassword?: string;
+  newPassword?: string;
+}): Promise<void> {
+  const supabase = createSupabaseBrowserClient();
+  const { data } = await supabase.auth.getSession();
+  const email = data.session?.user?.email;
+  if (!email) throw new ApiError("Not signed in", 401, "UNAUTHORIZED");
+  if (!payload.newPassword || payload.newPassword.length < 8) {
+    throw new ApiError("Password too short", 422, "WEAK_PASSWORD");
+  }
+  const check = await supabase.auth.signInWithPassword({
+    email,
+    password: payload.currentPassword ?? "",
+  });
+  if (check.error) {
+    throw new ApiError("Current password is incorrect", 401, "INVALID_CREDENTIALS");
+  }
+  const { error } = await supabase.auth.updateUser({ password: payload.newPassword });
+  if (error) throw mapAuthError(error);
 }
 
 export async function fetchSessionWithMe(existingSession?: Session | null): Promise<User | null> {

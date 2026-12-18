@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Link } from "@/i18n/routing";
+import { keyLabel } from "@/lib/i18n/key-label";
 import { useTranslations, useLocale } from "next-intl";
 import type { NeedsAttentionItem, Locale } from "@/lib/domain/types";
 import { AlertCircle, ArrowUpRight, Clock } from "lucide-react";
@@ -12,6 +13,7 @@ interface AttentionListProps {
 }
 
 export function AttentionList({ items }: AttentionListProps) {
+  const tReasons = useTranslations("liveKeys.attention");
   const t = useTranslations("editorDashboard");
   const locale = useLocale() as Locale;
 
@@ -70,7 +72,7 @@ export function AttentionList({ items }: AttentionListProps) {
               </h4>
               <p className="text-xs text-muted font-body flex items-center gap-1.5">
                 <AlertCircle className="h-3.5 w-3.5 text-accent flex-shrink-0" strokeWidth={1.5} />
-                <span>{item.reason}</span>
+                <span>{keyLabel(tReasons, item.reason)}</span>
               </p>
             </div>
 

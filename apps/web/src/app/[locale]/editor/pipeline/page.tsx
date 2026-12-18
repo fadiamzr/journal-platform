@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 
 export default function EditorPipelinePage() {
+  const tNav = useTranslations("portalNav");
   const t = useTranslations("editorPipeline");
   const tCommon = useTranslations("common");
 
@@ -86,7 +87,7 @@ export default function EditorPipelinePage() {
     <PortalLayout
       allowedRoles={["editor", "admin"]}
       breadcrumbs={[
-        { label: "Dashboard", href: "/editor" },
+        { label: tNav("editorDashboard"), href: "/editor" },
         { label: t("title") },
       ]}
     >

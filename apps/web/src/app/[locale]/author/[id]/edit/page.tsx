@@ -14,6 +14,7 @@ interface EditDraftPageProps {
 
 export default function EditDraftPage({ params }: EditDraftPageProps) {
   const resolvedParams = use(params);
+  const tPages = useTranslations("liveKeys.pages");
   const tNav = useTranslations("portalNav");
   const tCommon = useTranslations("common");
   const router = useRouter();
@@ -61,7 +62,7 @@ export default function EditDraftPage({ params }: EditDraftPageProps) {
         </div>
       ) : notFound || !draft ? (
         <div className="rounded border border-rule bg-paper p-12 text-center space-y-3">
-          <p className="text-sm font-semibold text-ink">Submission not found</p>
+          <p className="text-sm font-semibold text-ink">{tPages("submissionNotFound")}</p>
           <p className="text-xs text-muted">
             The requested draft could not be found or you do not have permission to view it.
           </p>

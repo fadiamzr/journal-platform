@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 
 function EditorIssuesPageContent() {
+  const tNav = useTranslations("portalNav");
   const t = useTranslations("editorIssues");
   const tCommon = useTranslations("common");
 
@@ -43,7 +44,7 @@ function EditorIssuesPageContent() {
     <PortalLayout
       allowedRoles={["editor", "admin"]}
       breadcrumbs={[
-        { label: "Dashboard", href: "/editor" },
+        { label: tNav("editorDashboard"), href: "/editor" },
         { label: t("title") },
       ]}
     >

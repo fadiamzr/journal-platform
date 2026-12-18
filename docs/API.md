@@ -125,6 +125,31 @@ All application errors—including HTTP exceptions, Pydantic validation errors, 
 | `POST` | `/submissions/{id}/blind-copy/reject` | Yes (Bearer) | `editor`, `admin` (No COI) | Reject blind copy with review note, requesting replacement. |
 | `POST` | `/submissions/{id}/start-review` | Yes (Bearer) | `editor`, `admin` (No COI) | Transition submitted -> in_review (requires verified blind copy). |
 
+### Packages 1-4
+| Method | Path | Allowed | Description |
+|---|---|---|---|
+| `PATCH` | `/me/profile` | Any authenticated | Own name, affiliation, ORCID, locale, notification preferences |
+| `GET` | `/me/notifications` | Any authenticated | In-app notifications (`event` keys, translated by the web app) |
+| `POST` | `/me/notifications/{id}/read`, `/me/notifications/read-all` | Any authenticated | Mark read (204) |
+| `GET` | `/reviewer/assignments`, `/reviewer/assignments/{id}` | Assigned user (any role) | Blind projection, never author fields or paths |
+| `POST` | `/reviewer/assignments/{id}/respond` | Assigned user | `{accept, decline_reason}` |
+| `GET` | `/reviewer/assignments/{id}/file` | Assigned user, accepted, verified copy | Signed URL of the blind copy |
+| `GET`/`PUT`/`POST` | `/reviewer/assignments/{id}/review[/draft]` | Assigned user, accepted | Read, save draft, submit (marks completed) |
+| `POST` | `/reviewer/assignments/{id}/extend-request`, `/report-conflict` | Assigned user | 201 |
+| `GET` | `/editor/submissions`, `/editor/dashboard/stats`, `/editor/dashboard/attention`, `/editor/activity`, `/editor/reviewers/candidates` | `editor`, `admin` | Pipeline and dashboard |
+| `POST` | `/submissions/{id}/desk-reject`, `/submissions/{id}/decide` | `editor`, `admin` (No COI) | Decision letter stored in `decision_note` |
+| `POST` | `/submissions/{id}/assignments` | `editor`, `admin` (No COI) | Invite reviewer (default due date from settings) |
+| `POST`/`PUT`/`DELETE` | `/assignments/{id}/remind`, `/assignments/{id}/due-date`, `/assignments/{id}` | `editor`, `admin` | Reminder (24 h cooldown), due date, withdraw |
+| `GET` | `/submissions/{id}/reviews` | `editor`, `admin` (No COI) | All reviews incl. confidential comments |
+| `GET`/`POST` | `/submissions/{id}/notes`; `DELETE /editor/notes/{id}` | `editor`, `admin` (No COI) | Confidential notes |
+| `GET` | `/submissions/{id}/feedback` | Owner | Anonymized reviews ("Reviewer 1") after a decision, no confidential comments |
+| `DELETE` | `/submissions/{id}` | Owner, draft only | Deletes the draft and its files |
+| `GET`/`POST` | `/editor/issues`, `/editor/issues/{id}` | `editor`, `admin` | List, create, detail |
+| `POST`/`DELETE`/`PUT`/`PATCH` | `/editor/issues/{id}/articles[/{sub}]`, `/toc/reorder` | `editor`, `admin` | Table of contents and DOI |
+| `GET`/`POST` | `/editor/issues/{id}/checklist`, `/editor/issues/{id}/publish` | `editor`, `admin` | Atomic publish (SQL `publish_issue`), PDFs copied to `published` |
+| `GET` | `/public/issues[/{id}]`, `/public/articles[/{id}]` | Public | Published catalog, never e-mails |
+| `GET`/`PUT`/`POST` | `/admin/stats`, `/admin/users`, `/admin/users/{id}/role`, `/admin/users/invite`, `/admin/users/{id}/status`, `/admin/users/{id}/activity`, `/admin/settings`, `/admin/email-templates[/{key}]`, `/admin/audit-log` | `admin` | Administration; own role/status cannot be changed (409) |
+
 **Submission summary shape** (`POST /submissions`, `GET /submissions`, `PUT /submissions/{id}/metadata`): `id`, `author_id`, `status`, `manuscript_language`, `title`, `abstract`, `keywords`, `current_round`, `created_at`, `updated_at`. `author_id` is returned only to the submission's own author and to editors/admins; for anyone else it is `null`.
 
 > [!NOTE]

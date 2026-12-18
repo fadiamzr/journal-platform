@@ -52,7 +52,7 @@ function EditorReviewersPageContent() {
     <PortalLayout
       allowedRoles={["editor", "admin"]}
       breadcrumbs={[
-        { label: "Dashboard", href: "/editor" },
+        { label: tNav("editorDashboard"), href: "/editor" },
         { label: tNav("editorReviewers") },
       ]}
     >

@@ -69,6 +69,13 @@ export interface BackendSubmissionSummary {
 
 export interface BackendSubmissionDetail extends BackendSubmissionSummary {
   extraction_status?: string | null;
+  decision_note?: string | null;
+  submitted_at?: string | null;
+  decided_at?: string | null;
+  published_at?: string | null;
+  issue_id?: string | null;
+  article_order?: number | null;
+  doi?: string | null;
   authors?: BackendAuthor[];
   versions?: BackendVersionInfo[];
   status_history?: BackendStatusEvent[];
@@ -285,9 +292,13 @@ export function adaptSubmissionDetailFromBackend(raw: BackendSubmissionDetail): 
     history,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
-    submittedAt: submittedEvent?.at,
-    decidedAt: decidedEvent?.at,
-    publishedAt: publishedEvent?.at,
+    submittedAt: raw.submitted_at ?? submittedEvent?.at,
+    decidedAt: raw.decided_at ?? decidedEvent?.at,
+    publishedAt: raw.published_at ?? publishedEvent?.at,
+    decisionNote: raw.decision_note ?? undefined,
+    issueId: raw.issue_id ?? undefined,
+    articleOrder: raw.article_order ?? undefined,
+    doi: raw.doi ?? undefined,
   };
 }
 

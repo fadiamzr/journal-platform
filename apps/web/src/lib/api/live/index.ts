@@ -6,12 +6,57 @@ import {
   type SubmitOptions,
 } from "@/lib/api/client";
 import type { ExtractionResult, Submission } from "@/lib/domain/types";
-import { liveAuthMethods } from "./auth";
+import { changeOwnPassword, liveAuthMethods, updateOwnProfile } from "./auth";
+import {
+  adaptActivity,
+  adaptAdminStats,
+  adaptAdminUser,
+  adaptArticle,
+  adaptAssignment,
+  adaptAttentionItem,
+  adaptAuditEntry,
+  adaptCandidate,
+  adaptChecklistItem,
+  adaptDashboardStats,
+  adaptEditorReview,
+  adaptEditorSubmission,
+  adaptFeedback,
+  adaptIssue,
+  adaptNote,
+  adaptNotification,
+  adaptReview,
+  adaptReviewerAssignment,
+  adaptSettings,
+  adaptTemplate,
+  adaptUserActivity,
+  partialScoresToBackend,
+  settingsToBackend,
+  type BackendActivity,
+  type BackendAdminStats,
+  type BackendAdminUser,
+  type BackendArticle,
+  type BackendAssignment,
+  type BackendAttentionItem,
+  type BackendAuditEntry,
+  type BackendCandidate,
+  type BackendChecklistItem,
+  type BackendDashboardStats,
+  type BackendEditorReview,
+  type BackendEditorSubmission,
+  type BackendFeedback,
+  type BackendIssue,
+  type BackendNote,
+  type BackendNotification,
+  type BackendReview,
+  type BackendReviewerAssignment,
+  type BackendSettings,
+  type BackendTemplate,
+  type BackendUserActivity,
+} from "./adapters-workflow";
 import { liveFetchJson, liveUploadMultipart } from "./http";
 import {
   adaptAuthorsToBackendPayload,
   adaptBlindCopyWarningsFromBackend,
-  adaptEditorSubmissionViewFromBackend,
   adaptExtractionPayloadFromBackend,
   adaptFileDownloadUrlFromBackend,
   adaptMetadataToBackendPayload,
@@ -27,6 +72,29 @@ import {
 
 function notAvailable(operationName: string): never {
   throw new NotAvailableYetError(operationName);
+}
+
+async function getOrNull<T>(fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+function qs(params: Record<string, string | number | undefined | null>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "") sp.set(k, String(v));
+  }
+  const out = sp.toString();
+  return out ? `?${out}` : "";
+}
+
+async function currentUserId(): Promise<string> {
+  const user = await liveAuthMethods.getSession();
+  return user?.id ?? "";
 }
 
 const DEFAULT_EXTRACTION_POLL_INTERVAL_MS = 3000;
@@ -119,12 +187,44 @@ async function fetchSubmissionDetailOrThrow(submissionId: string): Promise<Submi
  * Any unsupported operation throws NotAvailableYetError.
  */
 export const liveApiClient: ApiClient = {
-  // ── Public Site Operations (unsupported on live client; public pages use publicCatalogApi) ──
-  listIssues: async () => notAvailable("listIssues"),
-  getIssue: async () => notAvailable("getIssue"),
-  listArticles: async () => notAvailable("listArticles"),
-  getArticle: async () => notAvailable("getArticle"),
-  searchArticles: async () => notAvailable("searchArticles"),
+  // ── Public Site Operations (GET /public/*, no auth) ─────────────────────────
+  async listIssues() {
+    const rows = await liveFetchJson<BackendIssue[]>("/public/issues", { skipAuth: true });
+    return rows.map(adaptIssue);
+  },
+  async getIssue(id) {
+    return getOrNull(async () =>
+      adaptIssue(await liveFetchJson<BackendIssue>(`/public/issues/${id}`, { skipAuth: true }))
+    );
+  },
+  async listArticles(filters) {
+    const rows = await liveFetchJson<BackendArticle[]>(
+      `/public/articles${qs({
+        issue_id: filters?.issueId,
+        year: filters?.year,
+        language: filters?.language,
+      })}`,
+      { skipAuth: true }
+    );
+    return rows.map(adaptArticle);
+  },
+  async getArticle(id) {
+    return getOrNull(async () =>
+      adaptArticle(await liveFetchJson<BackendArticle>(`/public/articles/${id}`, { skipAuth: true }))
+    );
+  },
+  async searchArticles(params) {
+    const rows = await liveFetchJson<BackendArticle[]>(
+      `/public/articles${qs({
+        q: params.query?.trim(),
+        issue_id: params.issueId,
+        year: params.year,
+        language: params.language,
+      })}`,
+      { skipAuth: true }
+    );
+    return rows.map(adaptArticle);
+  },
 
   // ── Auth & Session (Supabase Auth + GET /me) ─────────────────────────────────
   signIn: liveAuthMethods.signIn,
@@ -134,11 +234,25 @@ export const liveApiClient: ApiClient = {
   register: liveAuthMethods.register,
   requestPasswordReset: liveAuthMethods.requestPasswordReset,
   resetPassword: liveAuthMethods.resetPassword,
-  updateProfile: async () => notAvailable("updateProfile"),
-  changePassword: async () => notAvailable("changePassword"),
-  getNotifications: async () => notAvailable("getNotifications"),
-  markNotificationAsRead: async () => notAvailable("markNotificationAsRead"),
-  markAllNotificationsAsRead: async () => notAvailable("markAllNotificationsAsRead"),
+  async updateProfile(_userId, payload) {
+    return updateOwnProfile(payload);
+  },
+  async changePassword(_userId, payload) {
+    return changeOwnPassword(payload);
+  },
+  async getNotifications() {
+    const [rows, uid] = await Promise.all([
+      liveFetchJson<BackendNotification[]>("/me/notifications"),
+      currentUserId(),
+    ]);
+    return rows.map((r) => adaptNotification(r, uid));
+  },
+  async markNotificationAsRead(id) {
+    await liveFetchJson<void>(`/me/notifications/${id}/read`, { method: "POST" });
+  },
+  async markAllNotificationsAsRead() {
+    await liveFetchJson<void>("/me/notifications/read-all", { method: "POST" });
+  },
 
   // ── Author Portal Operations ─────────────────────────────────────────────────
   async listMySubmissions(filters) {
@@ -211,7 +325,9 @@ export const liveApiClient: ApiClient = {
     return fetchSubmissionDetailOrThrow(submissionId);
   },
 
-  deleteDraft: async () => notAvailable("deleteDraft"),
+  async deleteDraft(submissionId) {
+    await liveFetchJson<void>(`/submissions/${submissionId}`, { method: "DELETE" });
+  },
 
   async getSubmission(id) {
     try {
@@ -308,7 +424,13 @@ export const liveApiClient: ApiClient = {
     return fetchSubmissionDetailOrThrow(submissionId);
   },
 
-  getFeedback: async () => notAvailable("getFeedback"),
+  async getFeedback(submissionId) {
+    return getOrNull(async () =>
+      adaptFeedback(
+        await liveFetchJson<BackendFeedback>(`/submissions/${submissionId}/feedback`)
+      )
+    );
+  },
 
   async resubmitRevision(submissionId, responseToReviewers) {
     await liveFetchJson<{ id: string; status: string; round: number }>(
@@ -321,51 +443,133 @@ export const liveApiClient: ApiClient = {
     return fetchSubmissionDetailOrThrow(submissionId);
   },
 
-  // ── Reviewer Workspace Operations (Package 1 — not available yet) ────────────
-  listAssignments: async () => notAvailable("listAssignments"),
-  getAssignment: async () => notAvailable("getAssignment"),
-  respondToInvitation: async () => notAvailable("respondToInvitation"),
-  requestDueDateExtension: async () => notAvailable("requestDueDateExtension"),
-  reportConflict: async () => notAvailable("reportConflict"),
-  getReview: async () => notAvailable("getReview"),
-  saveReviewDraft: async () => notAvailable("saveReviewDraft"),
-  submitReview: async () => notAvailable("submitReview"),
+  // ── Reviewer Workspace (any user with an assignment) ─────────────────────────
+  async listAssignments() {
+    const rows = await liveFetchJson<BackendReviewerAssignment[]>("/reviewer/assignments");
+    return rows.map(adaptReviewerAssignment);
+  },
+  async getAssignment(assignmentId) {
+    return getOrNull(async () =>
+      adaptReviewerAssignment(
+        await liveFetchJson<BackendReviewerAssignment>(`/reviewer/assignments/${assignmentId}`)
+      )
+    );
+  },
+  async getAssignmentFileUrl(assignmentId) {
+    return adaptFileDownloadUrlFromBackend(
+      await liveFetchJson<BackendFileDownloadResponse>(
+        `/reviewer/assignments/${assignmentId}/file`
+      )
+    );
+  },
+  async respondToInvitation(assignmentId, accept, declineReason) {
+    const raw = await liveFetchJson<BackendAssignment>(
+      `/reviewer/assignments/${assignmentId}/respond`,
+      {
+        method: "POST",
+        body: { accept, decline_reason: declineReason?.trim() || null },
+      }
+    );
+    return adaptAssignment(raw);
+  },
+  async requestDueDateExtension(assignmentId, payload) {
+    const raw = await liveFetchJson<{
+      assignment_id: string;
+      proposed_date: string;
+      reason: string;
+      requested_at: string;
+    }>(`/reviewer/assignments/${assignmentId}/extend-request`, {
+      method: "POST",
+      body: {
+        proposed_date: new Date(payload.proposedDate).toISOString(),
+        reason: payload.reason,
+      },
+    });
+    return {
+      assignmentId: raw.assignment_id,
+      proposedDate: raw.proposed_date,
+      reason: raw.reason,
+      requestedAt: raw.requested_at,
+    };
+  },
+  async reportConflict(assignmentId, reason) {
+    const raw = await liveFetchJson<{ assignment_id: string; reason: string; reported_at: string }>(
+      `/reviewer/assignments/${assignmentId}/report-conflict`,
+      { method: "POST", body: { reason } }
+    );
+    return { assignmentId: raw.assignment_id, reason: raw.reason, reportedAt: raw.reported_at };
+  },
+  async getReview(assignmentId) {
+    const raw = await getOrNull(() =>
+      liveFetchJson<BackendReview>(`/reviewer/assignments/${assignmentId}/review`)
+    );
+    if (!raw) return null;
+    const hasContent =
+      !raw.is_draft ||
+      Boolean(raw.recommendation) ||
+      Boolean(raw.comments_to_author) ||
+      Object.values(raw.scores ?? {}).some((v) => typeof v === "number");
+    return hasContent ? adaptReview(raw) : null;
+  },
+  async saveReviewDraft(assignmentId, draft) {
+    const raw = await liveFetchJson<BackendReview>(
+      `/reviewer/assignments/${assignmentId}/review/draft`,
+      {
+        method: "PUT",
+        body: {
+          scores: partialScoresToBackend(draft.scores),
+          recommendation: draft.recommendation ?? null,
+          comments_to_author: draft.commentsToAuthor ?? null,
+          confidential_comments_to_editor: draft.confidentialCommentsToEditor ?? null,
+        },
+      }
+    );
+    return adaptReview(raw);
+  },
+  async submitReview(assignmentId, review) {
+    const raw = await liveFetchJson<BackendReview>(
+      `/reviewer/assignments/${assignmentId}/review`,
+      {
+        method: "POST",
+        body: {
+          scores: review.scores,
+          recommendation: review.recommendation,
+          comments_to_author: review.commentsToAuthor,
+          confidential_comments_to_editor: review.confidentialCommentsToEditor,
+        },
+      }
+    );
+    return adaptReview(raw);
+  },
 
   // ── Editor Portal Operations ─────────────────────────────────────────────────
-  getEditorDashboardStats: async () => notAvailable("getEditorDashboardStats"),
-  getAttentionList: async () => notAvailable("getAttentionList"),
-  getEditorActivity: async () => notAvailable("getEditorActivity"),
+  async getEditorDashboardStats() {
+    return adaptDashboardStats(
+      await liveFetchJson<BackendDashboardStats>("/editor/dashboard/stats")
+    );
+  },
+  async getAttentionList() {
+    const rows = await liveFetchJson<BackendAttentionItem[]>("/editor/dashboard/attention");
+    return rows.map(adaptAttentionItem);
+  },
+  async getEditorActivity() {
+    const rows = await liveFetchJson<BackendActivity[]>("/editor/activity");
+    return rows.map(adaptActivity);
+  },
 
   async listPipeline() {
-    const rows = await liveFetchJson<BackendSubmissionSummary[]>(
-      "/submissions?limit=100"
-    );
-    return rows.map(adaptSubmissionSummaryFromBackend);
+    const rows = await liveFetchJson<BackendEditorSubmission[]>("/editor/submissions");
+    return rows.map(adaptEditorSubmission);
   },
 
   async listEditorSubmissions(filters) {
-    const params = new URLSearchParams();
-    params.set("limit", "100");
-    if (filters?.status && filters.status !== "all") {
-      params.set("status", filters.status);
-    }
-    const rows = await liveFetchJson<BackendSubmissionSummary[]>(
-      `/submissions?${params.toString()}`
+    const rows = await liveFetchJson<BackendEditorSubmission[]>(
+      `/editor/submissions${qs({
+        status: filters?.status && filters.status !== "all" ? filters.status : undefined,
+        search: filters?.search?.trim(),
+      })}`
     );
-    let views = rows.map(adaptEditorSubmissionViewFromBackend);
-
-    if (filters?.search && filters.search.trim().length > 0) {
-      const q = filters.search.trim().toLowerCase();
-      views = views.filter((s) => {
-        const titleMatch = Object.values(s.title).some((t) =>
-          t?.toLowerCase().includes(q)
-        );
-        const idMatch = s.id.toLowerCase().includes(q);
-        return titleMatch || idMatch;
-      });
-    }
-
-    return views;
+    return rows.map(adaptEditorSubmission);
   },
 
   async getSubmissionAdmin(id) {
@@ -391,7 +595,13 @@ export const liveApiClient: ApiClient = {
     return fetchSubmissionDetailOrThrow(submissionId);
   },
 
-  deskReject: async () => notAvailable("deskReject"),
+  async deskReject(submissionId, reason) {
+    await liveFetchJson<{ id: string; status: string }>(
+      `/submissions/${submissionId}/desk-reject`,
+      { method: "POST", body: { reason } }
+    );
+    return fetchSubmissionDetailOrThrow(submissionId);
+  },
 
   async startReview(submissionId) {
     await liveFetchJson<{ id: string; status: string }>(
@@ -401,40 +611,192 @@ export const liveApiClient: ApiClient = {
     return fetchSubmissionDetailOrThrow(submissionId);
   },
 
-  listReviewerCandidates: async () => notAvailable("listReviewerCandidates"),
-  assignReviewer: async () => notAvailable("assignReviewer"),
-  sendReminder: async () => notAvailable("sendReminder"),
-  extendDeadline: async () => notAvailable("extendDeadline"),
-  removeAssignment: async () => notAvailable("removeAssignment"),
-  getReviews: async () => notAvailable("getReviews"),
-  getEditorReviews: async () => notAvailable("getEditorReviews"),
-  decide: async () => notAvailable("decide"),
-  addEditorNote: async () => notAvailable("addEditorNote"),
-  getEditorNotes: async () => notAvailable("getEditorNotes"),
-  deleteEditorNote: async () => notAvailable("deleteEditorNote"),
+  async listReviewerCandidates(submissionId) {
+    const rows = await liveFetchJson<BackendCandidate[]>(
+      `/editor/reviewers/candidates${qs({ submission_id: submissionId })}`
+    );
+    return rows.map(adaptCandidate);
+  },
+  async assignReviewer(submissionId, _round, reviewerId) {
+    const raw = await liveFetchJson<BackendAssignment>(
+      `/submissions/${submissionId}/assignments`,
+      { method: "POST", body: { reviewer_id: reviewerId } }
+    );
+    return adaptAssignment(raw);
+  },
+  async sendReminder(assignmentId) {
+    await liveFetchJson<void>(`/assignments/${assignmentId}/remind`, { method: "POST" });
+  },
+  async extendDeadline(assignmentId, newDate) {
+    const raw = await liveFetchJson<BackendAssignment>(`/assignments/${assignmentId}/due-date`, {
+      method: "PUT",
+      body: { due_at: new Date(newDate).toISOString() },
+    });
+    return adaptAssignment(raw);
+  },
+  async removeAssignment(assignmentId) {
+    await liveFetchJson<void>(`/assignments/${assignmentId}`, { method: "DELETE" });
+  },
+  async getReviews(submissionId, round) {
+    const rows = await liveFetchJson<BackendEditorReview[]>(
+      `/submissions/${submissionId}/reviews${qs({ round })}`
+    );
+    return rows.filter((r) => r.submitted_at).map(adaptEditorReview);
+  },
+  async getEditorReviews(submissionId, round) {
+    const rows = await liveFetchJson<BackendEditorReview[]>(
+      `/submissions/${submissionId}/reviews${qs({ round })}`
+    );
+    return rows.map(adaptEditorReview);
+  },
+  async decide(submissionId, decision, decisionNote) {
+    await liveFetchJson<{ id: string; status: string }>(`/submissions/${submissionId}/decide`, {
+      method: "POST",
+      body: { decision, decision_note: decisionNote },
+    });
+    return fetchSubmissionDetailOrThrow(submissionId);
+  },
+  async addEditorNote(submissionId, content) {
+    return adaptNote(
+      await liveFetchJson<BackendNote>(`/submissions/${submissionId}/notes`, {
+        method: "POST",
+        body: { content },
+      })
+    );
+  },
+  async getEditorNotes(submissionId) {
+    const rows = await liveFetchJson<BackendNote[]>(`/submissions/${submissionId}/notes`);
+    return rows.map(adaptNote);
+  },
+  async deleteEditorNote(noteId) {
+    await liveFetchJson<void>(`/editor/notes/${noteId}`, { method: "DELETE" });
+  },
 
-  // ── Issues & Publishing (Package 3 — not available yet) ──────────────────────
-  listIssuesAdmin: async () => notAvailable("listIssuesAdmin"),
-  createIssue: async () => notAvailable("createIssue"),
-  addToIssue: async () => notAvailable("addToIssue"),
-  removeFromIssue: async () => notAvailable("removeFromIssue"),
-  reorderIssue: async () => notAvailable("reorderIssue"),
-  publishIssue: async () => notAvailable("publishIssue"),
-  getPublishChecklist: async () => notAvailable("getPublishChecklist"),
-  updateArticleMetadata: async () => notAvailable("updateArticleMetadata"),
+  // ── Issues & Publishing (editors/admins) ─────────────────────────────────────
+  async listIssuesAdmin() {
+    const rows = await liveFetchJson<BackendIssue[]>("/editor/issues");
+    return rows.map(adaptIssue);
+  },
+  async createIssue(payload) {
+    return adaptIssue(
+      await liveFetchJson<BackendIssue>("/editor/issues", {
+        method: "POST",
+        body: {
+          volume: payload.volume,
+          number: payload.number,
+          year: payload.year,
+          title: payload.title ?? null,
+        },
+      })
+    );
+  },
+  async addToIssue(issueId, submissionId) {
+    await liveFetchJson<void>(`/editor/issues/${issueId}/articles`, {
+      method: "POST",
+      body: { submission_id: submissionId },
+    });
+  },
+  async removeFromIssue(issueId, submissionId) {
+    await liveFetchJson<void>(`/editor/issues/${issueId}/articles/${submissionId}`, {
+      method: "DELETE",
+    });
+  },
+  async reorderIssue(issueId, orderedArticleIds) {
+    await liveFetchJson<void>(`/editor/issues/${issueId}/toc/reorder`, {
+      method: "PUT",
+      body: { submission_ids: orderedArticleIds },
+    });
+  },
+  async publishIssue(issueId) {
+    return adaptIssue(
+      await liveFetchJson<BackendIssue>(`/editor/issues/${issueId}/publish`, { method: "POST" })
+    );
+  },
+  async getPublishChecklist(issueId) {
+    const rows = await liveFetchJson<BackendChecklistItem[]>(
+      `/editor/issues/${issueId}/checklist`
+    );
+    return rows.map(adaptChecklistItem);
+  },
+  async updateArticleMetadata(issueId, articleId, metadata) {
+    if (metadata.doi !== undefined) {
+      await liveFetchJson<void>(`/editor/issues/${issueId}/articles/${articleId}`, {
+        method: "PATCH",
+        body: { doi: metadata.doi },
+      });
+    }
+  },
 
-  // ── Admin Operations (Package 4 — not available yet) ─────────────────────────
-  getAdminStats: async () => notAvailable("getAdminStats"),
-  listUsers: async () => notAvailable("listUsers"),
-  setUserRole: async () => notAvailable("setUserRole"),
-  inviteUser: async () => notAvailable("inviteUser"),
-  deactivateUser: async () => notAvailable("deactivateUser"),
-  reactivateUser: async () => notAvailable("reactivateUser"),
-  getUserActivity: async () => notAvailable("getUserActivity"),
-  getSettings: async () => notAvailable("getSettings"),
-  updateSettings: async () => notAvailable("updateSettings"),
-  getAuditLog: async () => notAvailable("getAuditLog"),
-  getEmailTemplates: async () => notAvailable("getEmailTemplates"),
-  updateEmailTemplate: async () => notAvailable("updateEmailTemplate"),
+  // ── Admin Operations ─────────────────────────────────────────────────────────
+  async getAdminStats() {
+    return adaptAdminStats(await liveFetchJson<BackendAdminStats>("/admin/stats"));
+  },
+  async listUsers() {
+    const rows = await liveFetchJson<BackendAdminUser[]>("/admin/users");
+    return rows.map(adaptAdminUser);
+  },
+  async setUserRole(userId, role) {
+    return adaptAdminUser(
+      await liveFetchJson<BackendAdminUser>(`/admin/users/${userId}/role`, {
+        method: "PUT",
+        body: { role },
+      })
+    );
+  },
+  async inviteUser(payload) {
+    return adaptAdminUser(
+      await liveFetchJson<BackendAdminUser>("/admin/users/invite", {
+        method: "POST",
+        body: { email: payload.email, full_name: payload.fullName, role: payload.role },
+      })
+    );
+  },
+  async deactivateUser(userId) {
+    await liveFetchJson<void>(`/admin/users/${userId}/status`, {
+      method: "PUT",
+      body: { active: false },
+    });
+  },
+  async reactivateUser(userId) {
+    await liveFetchJson<void>(`/admin/users/${userId}/status`, {
+      method: "PUT",
+      body: { active: true },
+    });
+  },
+  async getUserActivity(userId) {
+    return adaptUserActivity(
+      await liveFetchJson<BackendUserActivity>(`/admin/users/${userId}/activity`)
+    );
+  },
+  async getSettings() {
+    return adaptSettings(await liveFetchJson<BackendSettings>("/admin/settings"));
+  },
+  async updateSettings(settings) {
+    return adaptSettings(
+      await liveFetchJson<BackendSettings>("/admin/settings", {
+        method: "PUT",
+        body: settingsToBackend(settings),
+      })
+    );
+  },
+  async getAuditLog(filters) {
+    const rows = await liveFetchJson<BackendAuditEntry[]>(
+      `/admin/audit-log${qs({ actor_id: filters?.actorId, action: filters?.action })}`
+    );
+    return rows.map(adaptAuditEntry);
+  },
+  async getEmailTemplates() {
+    const rows = await liveFetchJson<BackendTemplate[]>("/admin/email-templates");
+    return rows.map(adaptTemplate);
+  },
+  async updateEmailTemplate(id, payload) {
+    return adaptTemplate(
+      await liveFetchJson<BackendTemplate>(`/admin/email-templates/${id}`, {
+        method: "PUT",
+        body: { subject: payload.subject, body: payload.body },
+      })
+    );
+  },
+  // Demo data exists only in mock mode; live data is never reset from the browser.
   resetDemoData: async () => notAvailable("resetDemoData"),
 };

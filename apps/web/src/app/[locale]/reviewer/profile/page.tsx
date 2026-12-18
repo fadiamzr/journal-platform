@@ -23,6 +23,7 @@ import {
 import type { Locale } from "@/lib/domain/types";
 
 function ReviewerProfilePageContent() {
+  const tPages = useTranslations("liveKeys.pages");
   const t = useTranslations("author.profile");
   const tNav = useTranslations("portalNav");
   const tCommon = useTranslations("common");
@@ -109,7 +110,7 @@ function ReviewerProfilePageContent() {
       }
     } catch (err) {
       console.error(err);
-      setErrorMessage("Failed to update profile. Please try again.");
+      setErrorMessage(tPages("profileUpdateFailed"));
     } finally {
       setSaving(false);
     }

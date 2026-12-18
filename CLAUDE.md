@@ -12,7 +12,7 @@ Replacement for Open Journal Systems for a university research journal, built by
 ## Commands (Windows PowerShell, repo root)
 - API tests: .\apps\api\.venv\Scripts\python.exe -m pytest -q (run in apps\api); lint: ruff check apps\api; run: uvicorn app.main:app --reload --port 8000 (in apps\api)
 - Web: cd apps\web; pnpm lint; pnpm typecheck; pnpm test; pnpm build; pnpm dev
-- Database: supabase db push --dry-run (ask before the real push); python scripts/run_pgtap.py --yes (root venv .\.venv). Expected pgTAP: 8 files, 97 passed.
+- Database: supabase db push --dry-run (ask before the real push); python scripts/run_pgtap.py --yes (root venv .\.venv). Expected pgTAP: 13 files, 149 passed (after the 20261218* migrations are pushed).
 - Everything: .\scripts\verify.ps1 -Remote
 - Save work: .\scripts\save.ps1 "message" (secret scan, commit, push). Always on a feature branch.
 
@@ -24,7 +24,7 @@ Replacement for Open Journal Systems for a university research journal, built by
 - API uses a user-scoped client (user's JWT, RLS applies) for user actions and the admin client only for storage and privileged writes. Never expose raw storage paths; use signed URLs.
 - Submission summaries carry `author_id` only for the owner and editors/admins (null for anyone else). GET /submissions?mine=true returns only the caller's own submissions for every role (author dashboard); without it, behavior is unchanged (authors: own, editors/admins: all).
 - Existing endpoints are listed in docs/API.md. DOI is a plain field typed by editors (no minting). Affiliations are stored joined with "; " (UI uses arrays).
-- Not built yet: reviewer invitations/reviews, decisions, editor notes, issues and publishing, public read endpoints, admin users/settings/audit, notifications.
+- Built (packages 1-4): reviewer workspace (/reviewer/*), editor pipeline/decisions/assignments/notes (/editor/*, /submissions/{id}/decide|desk-reject|assignments|reviews|notes|feedback), issues and atomic publishing (/editor/issues/*, SQL publish_issue), public catalog (/public/*, no auth), admin (/admin/*), profile (PATCH /me/profile), in-app notifications (/me/notifications). Not built: outgoing e-mail (templates are stored only; notifications are in-app).
 
 ## Rules
 - Never read or edit real .env files; never print keys, tokens or passwords. Only .env.example is editable.
@@ -35,4 +35,4 @@ Replacement for Open Journal Systems for a university research journal, built by
 - Work on a feature branch, small steps, run the relevant tests after changes, and finish each task with a short report: what changed, test results, what Fadia must verify manually.
 
 ## Status
-Done: database + RLS + pgTAP, auth hook, API (submissions, uploads, blind copy, AI extraction), frontend F1-F3 in mock mode. In progress: Package 0 (live wiring of login and the author/editor flows). Next: packages 1-4 in docs/INTEGRATION_MAP.md.
+Done: database + RLS + pgTAP, auth hook, API packages 0-4, frontend F1-F3, full live wiring (branch live-full-backend). Live mode uses only real data; only demo reset is mock-only. Next: push the 20261218* migrations, run pgTAP, manual live test, outgoing e-mail.

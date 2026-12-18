@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { keyLabel } from "@/lib/i18n/key-label";
 import { useTranslations } from "next-intl";
 import type { ChecklistItem } from "@/lib/domain/types";
 import { Link } from "@/i18n/routing";
@@ -11,6 +12,7 @@ interface PublishChecklistProps {
 }
 
 export function PublishChecklist({ checklist }: PublishChecklistProps) {
+  const tChecks = useTranslations("liveKeys.checklist");
   const t = useTranslations("issueBuilder");
 
   return (
@@ -50,7 +52,7 @@ export function PublishChecklist({ checklist }: PublishChecklistProps) {
                 )}
 
                 <div className="space-y-0.5">
-                  <div className="font-semibold text-ink">{item.label}</div>
+                  <div className="font-semibold text-ink">{keyLabel(tChecks, item.label)}</div>
                   {item.detail && (
                     <div className="text-[11px] text-muted font-mono">
                       {item.detail}
