@@ -6,7 +6,7 @@
 --   issue I2 a8100000-...-02 (draft, contains editor-author's own article)
 -- =============================================================================
 begin;
-select plan(10);
+select plan(11);
 
 insert into auth.users
   (id, instance_id, aud, role, email,
@@ -33,7 +33,9 @@ values
    '{"en":"Article One"}','a8100000-0000-0000-0000-000000000001',1,
    'a8200000-0000-0000-0000-000000000001/v1.pdf'),
   ('a8200000-0000-0000-0000-000000000002','a8000000-0000-0000-0000-000000000003','accepted','en',
-   '{"en":"Editor own"}','a8100000-0000-0000-0000-000000000002',1,null);
+   '{"en":"Editor own"}','a8100000-0000-0000-0000-000000000002',1,null),
+  ('a8200000-0000-0000-0000-000000000004','a8000000-0000-0000-0000-000000000001','draft','en',
+   '{"en":"Author draft"}',null,null,null);
 
 select has_function('public','publish_issue', array['uuid'], 'publish_issue exists');
 select has_column('public','published_articles','pdf_path','published_articles exposes pdf_path');
@@ -44,10 +46,21 @@ select set_config('request.jwt.claims',
   '{"sub":"a8000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select throws_ok($$select public.publish_issue('a8100000-0000-0000-0000-000000000001')$$,
   '42501', null, 'author cannot publish');
+-- On an editable (draft) row the editorial guard trigger must refuse the column.
 select throws_ok(
   $$update public.submissions set published_pdf_path = 'x'
-    where id = 'a8200000-0000-0000-0000-000000000001'$$,
+    where id = 'a8200000-0000-0000-0000-000000000004'$$,
   '42501', null, 'author cannot set published_pdf_path');
+-- On an accepted row RLS filters the update out: the stored path must stay unchanged.
+do $$ begin
+  update public.submissions set published_pdf_path = 'x'
+   where id = 'a8200000-0000-0000-0000-000000000001';
+end $$;
+select is(
+  (select published_pdf_path from public.submissions
+    where id = 'a8200000-0000-0000-0000-000000000001'),
+  'a8200000-0000-0000-0000-000000000001/v1.pdf',
+  'author update leaves published_pdf_path of an accepted article unchanged');
 
 -- ── Editor-author: COI blocks publishing an issue with own article ───────────
 select set_config('request.jwt.claims',

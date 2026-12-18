@@ -12,7 +12,7 @@ Replacement for Open Journal Systems for a university research journal, built by
 ## Commands (Windows PowerShell, repo root)
 - API tests: .\apps\api\.venv\Scripts\python.exe -m pytest -q (run in apps\api); lint: ruff check apps\api; run: uvicorn app.main:app --reload --port 8000 (in apps\api)
 - Web: cd apps\web; pnpm lint; pnpm typecheck; pnpm test; pnpm build; pnpm dev
-- Database: supabase db push --dry-run (ask before the real push); python scripts/run_pgtap.py --yes (root venv .\.venv). Expected pgTAP: 13 files, 149 passed (after the 20261218* migrations are pushed).
+- Database: supabase db push --dry-run (ask before the real push); python scripts/run_pgtap.py --yes (root venv .\.venv). Expected pgTAP: 13 files, 150 passed.
 - Everything: .\scripts\verify.ps1 -Remote
 - Save work: .\scripts\save.ps1 "message" (secret scan, commit, push). Always on a feature branch.
 
@@ -35,4 +35,4 @@ Replacement for Open Journal Systems for a university research journal, built by
 - Work on a feature branch, small steps, run the relevant tests after changes, and finish each task with a short report: what changed, test results, what Fadia must verify manually.
 
 ## Status
-Done: database + RLS + pgTAP, auth hook, API packages 0-4, frontend F1-F3, full live wiring (branch live-full-backend). Live mode uses only real data; only demo reset is mock-only. Next: push the 20261218* migrations, run pgTAP, manual live test, outgoing e-mail.
+Done: database + RLS + pgTAP, auth hook, API packages 0-4, frontend F1-F3, full live wiring (branch live-full-backend). Live mode uses only real data; only demo reset is mock-only. Next: manual live test, outgoing e-mail.

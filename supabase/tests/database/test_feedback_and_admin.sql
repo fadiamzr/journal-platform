@@ -76,6 +76,12 @@ values
    'f5000000-0000-0000-0000-000000000001',
    'submitted', 'fr', '{"fr": "Deuxième soumission"}'::jsonb);
 
+-- True total, read before RLS applies: the hosted dev database also holds real rows,
+-- so "sees all" is checked against the real count, not a fixed number.
+create temp table _all_submissions on commit drop as
+  select count(*)::int as n from public.submissions;
+grant select on _all_submissions to authenticated;
+
 -- ── Test as Author ────────────────────────────────────────────────────────────
 set local role authenticated;
 select set_config('request.jwt.claims',
@@ -140,10 +146,10 @@ select is(
 select set_config('request.jwt.claims',
   '{"sub":"f3000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 
--- (g-1) Editor sees all submissions (2 inserted above)
+-- (g-1) Editor sees all submissions (the 2 inserted above plus any existing rows)
 select is(
   (select count(*)::int from public.submissions),
-  2,
+  (select n from _all_submissions),
   'g: editor sees all submissions'
 );
 
@@ -167,7 +173,7 @@ select set_config('request.jwt.claims',
 -- (g-3) Admin sees all submissions
 select is(
   (select count(*)::int from public.submissions),
-  2,
+  (select n from _all_submissions),
   'g: admin sees all submissions'
 );
 
