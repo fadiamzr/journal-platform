@@ -553,6 +553,127 @@ class SupabaseAdminClient:
         return True
 
 
+    # ------------------------------------------------------------------
+    # Auth admin (Package 2 / 4)
+    # ------------------------------------------------------------------
+
+    def _auth_headers(self) -> dict[str, str]:
+        return {"apikey": self.secret_key, "Accept": "application/json"}
+
+    async def list_auth_users(self) -> list[dict[str, Any]]:
+        """All auth users (id, email, last_sign_in_at, email_confirmed_at, banned_until)."""
+        out: list[dict[str, Any]] = []
+        page, per_page = 1, 1000
+        while True:
+            try:
+                resp = await self.client.get(
+                    f"{self.base_url}/auth/v1/admin/users",
+                    params={"page": str(page), "per_page": str(per_page)},
+                    headers=self._auth_headers(),
+                    timeout=15.0,
+                )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="bad gateway: auth service communication error",
+                ) from exc
+            if resp.status_code != 200:
+                logger.warning("Auth admin list users failed HTTP %d", resp.status_code)
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="bad gateway: auth service error",
+                )
+            data = resp.json()
+            users = data.get("users", []) if isinstance(data, dict) else data
+            for u in users:
+                out.append(
+                    {
+                        "id": u.get("id"),
+                        "email": u.get("email"),
+                        "last_sign_in_at": u.get("last_sign_in_at"),
+                        "email_confirmed_at": u.get("email_confirmed_at"),
+                        "banned_until": u.get("banned_until"),
+                    }
+                )
+            if len(users) < per_page:
+                return out
+            page += 1
+
+    async def get_auth_user_email(self, user_id: str) -> str | None:
+        try:
+            resp = await self.client.get(
+                f"{self.base_url}/auth/v1/admin/users/{user_id}",
+                headers=self._auth_headers(),
+                timeout=10.0,
+            )
+            if resp.status_code == 200:
+                return resp.json().get("email")
+        except Exception as exc:
+            logger.warning("Auth admin get user error: %s", type(exc).__name__)
+        return None
+
+    async def invite_user(
+        self, email: str, data: dict[str, Any], redirect_to: str | None = None
+    ) -> dict[str, Any]:
+        """Send a Supabase Auth invite email. `data` becomes raw_user_meta_data (untrusted)."""
+        body: dict[str, Any] = {"email": email, "data": data}
+        params = {"redirect_to": redirect_to} if redirect_to else None
+        try:
+            resp = await self.client.post(
+                f"{self.base_url}/auth/v1/invite",
+                json=body,
+                params=params,
+                headers={**self._auth_headers(), "Content-Type": "application/json"},
+                timeout=15.0,
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="bad gateway: auth service communication error",
+            ) from exc
+        if resp.status_code in (200, 201):
+            u = resp.json()
+            return {"id": u.get("id"), "email": u.get("email")}
+        if resp.status_code in (409, 422):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A user with this email already exists",
+            )
+        logger.warning("Auth invite failed HTTP %d", resp.status_code)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="bad gateway: invite failed"
+        )
+
+    async def set_user_ban(self, user_id: str, banned: bool) -> bool:
+        """Ban (blocks sign-in and token refresh) or unban an auth user."""
+        body = {"ban_duration": "876000h" if banned else "none"}
+        try:
+            resp = await self.client.put(
+                f"{self.base_url}/auth/v1/admin/users/{user_id}",
+                json=body,
+                headers={**self._auth_headers(), "Content-Type": "application/json"},
+                timeout=10.0,
+            )
+            return resp.status_code == 200
+        except Exception as exc:
+            logger.warning("Auth admin ban error: %s", type(exc).__name__)
+            return False
+
+    # ------------------------------------------------------------------
+    # Storage copy / public URL (Package 3)
+    # ------------------------------------------------------------------
+
+    async def copy_object(
+        self, src_bucket: str, src_path: str, dst_bucket: str, dst_path: str
+    ) -> bool:
+        """Copy via download + upload (works across buckets)."""
+        data = await self.download_object(src_bucket, src_path)
+        await self.upload_object(dst_bucket, dst_path, data, upsert=True)
+        return True
+
+    async def public_object_url(self, bucket: str, path: str) -> str:
+        return f"{self.base_url}/storage/v1/object/public/{bucket}/{path}"
+
 def get_supabase_admin(
     request: Request,
     settings: Settings = Depends(get_settings),

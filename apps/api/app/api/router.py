@@ -9,12 +9,14 @@ from fastapi import APIRouter
 
 from app.api.routes import (
     debug,
+    editor,
     extraction,
     health,
     me,
     notifications,
     reviewer,
     submissions,
+    workflow,
 )
 from app.core.config import Settings, get_settings
 
@@ -32,6 +34,8 @@ def create_api_router(settings: Settings | None = None) -> APIRouter:
     router.include_router(submissions.router)
     router.include_router(reviewer.router)
     router.include_router(notifications.router)
+    router.include_router(editor.router)
+    router.include_router(workflow.router)
 
     # AI extraction endpoints (Phase 5)
     router.include_router(extraction.router)

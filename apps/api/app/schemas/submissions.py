@@ -74,6 +74,13 @@ class SubmissionDetail(BaseModel):
     authors: list[AuthorResponse] = Field(default_factory=list)
     versions: list[VersionInfo] = Field(default_factory=list)
     status_history: list[StatusEvent] = Field(default_factory=list)
+    decision_note: str | None = None
+    submitted_at: datetime | str | None = None
+    decided_at: datetime | str | None = None
+    published_at: datetime | str | None = None
+    issue_id: str | None = None
+    article_order: int | None = None
+    doi: str | None = None
     created_at: datetime | str
     updated_at: datetime | str
 

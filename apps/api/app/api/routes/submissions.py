@@ -13,7 +13,12 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 
-from app.clients.supabase_admin import SupabaseAdminClient, get_supabase_admin
+from app.clients.supabase_admin import (
+    AdminRestClient,
+    SupabaseAdminClient,
+    get_admin_rest,
+    get_supabase_admin,
+)
 from app.clients.supabase_user import SupabaseUserClient, get_user_client
 from app.core.config import Settings, get_settings
 from app.core.deps import Role, get_current_user, require_roles
@@ -38,6 +43,7 @@ from app.services.metadata import (
     normalize_keywords,
     normalize_title,
 )
+from app.services.notify import notify_editors, notify_users
 from app.services.pdf import find_author_traces, read_upload_stream, strip_metadata, validate_pdf
 
 logger = logging.getLogger(__name__)
@@ -231,6 +237,13 @@ async def get_submission_detail(
         authors=authors,
         versions=versions,
         status_history=status_history,
+        decision_note=sub.get("decision_note"),
+        submitted_at=sub.get("submitted_at"),
+        decided_at=sub.get("decided_at"),
+        published_at=sub.get("published_at"),
+        issue_id=str(sub["issue_id"]) if sub.get("issue_id") else None,
+        article_order=sub.get("article_order"),
+        doi=sub.get("doi"),
         created_at=sub["created_at"],
         updated_at=sub["updated_at"],
     )
@@ -512,6 +525,7 @@ async def submit_manuscript(
     user: AuthenticatedUser = Depends(get_current_user),
     user_client: SupabaseUserClient = Depends(get_user_client),
     admin_client: SupabaseAdminClient = Depends(get_supabase_admin),
+    admin_rest: AdminRestClient = Depends(get_admin_rest),
 ) -> dict[str, Any]:
     """
     Submit draft or revised manuscript for editorial review.
@@ -584,6 +598,12 @@ async def submit_manuscript(
         params={"id": f"eq.{sub_id_str}"},
     )
 
+    await notify_editors(
+        admin_rest,
+        "submission_received",
+        link=f"/editor/{sub_id_str}",
+        exclude_user_id=user.user_id,
+    )
     logger.info("Submission %s successfully submitted for round %d", sub_id_str, target_round)
     return {"id": sub_id_str, "status": "submitted", "round": target_round}
 
@@ -696,6 +716,7 @@ async def reject_blind_copy(
     body: RejectBlindCopyRequest,
     user: AuthenticatedUser = Depends(require_roles(Role.EDITOR, Role.ADMIN)),
     admin_client: SupabaseAdminClient = Depends(get_supabase_admin),
+    admin_rest: AdminRestClient = Depends(get_admin_rest),
 ) -> dict[str, Any]:
     """Reject blind copy and supply review feedback note."""
     sub_id_str = str(submission_id)
@@ -726,6 +747,9 @@ async def reject_blind_copy(
             "anonymized_verified_by": None,
         },
     )
+    await notify_users(
+        admin_rest, [sub["author_id"]], "blind_copy_returned", link=f"/author/{sub_id_str}"
+    )
     logger.info("Blind copy rejected for %s round %d by %s", sub_id_str, round_num, user.user_id)
     return {"id": sub_id_str, "status": "rejected", "round": round_num, "note": body.note}
 
@@ -736,6 +760,7 @@ async def start_review(
     user: AuthenticatedUser = Depends(require_roles(Role.EDITOR, Role.ADMIN)),
     user_client: SupabaseUserClient = Depends(get_user_client),
     admin_client: SupabaseAdminClient = Depends(get_supabase_admin),
+    admin_rest: AdminRestClient = Depends(get_admin_rest),
 ) -> dict[str, Any]:
     """
     Transition submission from submitted to in_review.
@@ -771,6 +796,9 @@ async def start_review(
         "submissions",
         {"status": "in_review"},
         params={"id": f"eq.{sub_id_str}"},
+    )
+    await notify_users(
+        admin_rest, [sub["author_id"]], "review_started", link=f"/author/{sub_id_str}"
     )
     logger.info("Submission %s transitioned to in_review by editor %s", sub_id_str, user.user_id)
     return {"id": sub_id_str, "status": "in_review"}

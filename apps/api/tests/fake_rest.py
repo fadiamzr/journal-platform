@@ -207,6 +207,8 @@ class FakeDB:
             if op == "update":
                 return ed or (row["author_id"] == uid
                               and row["status"] in ("draft", "revisions_requested"))
+            if op == "delete":
+                return role == "admin" or (row["author_id"] == uid and row["status"] == "draft")
             return ed
         if table == "reviewer_assignments":
             if op == "select":
@@ -386,6 +388,9 @@ class FakeAdmin:
     async def upload_object(self, bucket, path, data, content_type="application/pdf", upsert=True):
         self.db.storage[(bucket, path)] = data
         return {"path": path}
+
+    async def delete_object(self, bucket, path):
+        return self.db.storage.pop((bucket, path), None) is not None
 
     async def download_object(self, bucket, path):
         if (bucket, path) not in self.db.storage:
