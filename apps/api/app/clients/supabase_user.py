@@ -203,3 +203,38 @@ def get_user_client(
         access_token=user.token,
         http_client=client,
     )
+
+
+class AnonRestClient(SupabaseUserClient):
+    """Anonymous PostgREST client (publishable key, no user token): RLS as `anon`."""
+
+    def __init__(self, base_url: str, publishable_key: str, http_client: httpx.AsyncClient):
+        super().__init__(base_url, publishable_key, access_token="", http_client=http_client)
+
+    def _get_headers(
+        self,
+        extra: dict[str, str] | None = None,
+        prefer: str | None = None,
+    ) -> dict[str, str]:
+        headers = {"apikey": self.publishable_key, "Accept": "application/json"}
+        if prefer:
+            headers["Prefer"] = prefer
+        if extra:
+            headers.update(extra)
+        return headers
+
+
+def get_anon_client(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> AnonRestClient:
+    """FastAPI dependency providing the anonymous client for public reads."""
+    if not settings.SUPABASE_PUBLISHABLE_KEY.strip():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SUPABASE_PUBLISHABLE_KEY is not configured",
+        )
+    client = getattr(request.app.state, "http_client", None)
+    if client is None:
+        raise RuntimeError("Application HTTP client not initialized")
+    return AnonRestClient(settings.SUPABASE_URL, settings.SUPABASE_PUBLISHABLE_KEY, client)

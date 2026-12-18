@@ -214,9 +214,9 @@ async def wired(test_settings, mock_http_client, fake_db, token_builder):
     from fastapi import Depends
 
     from app.clients.supabase_admin import get_admin_rest, get_supabase_admin
-    from app.clients.supabase_user import get_user_client
+    from app.clients.supabase_user import get_anon_client, get_user_client
     from app.core.deps import get_current_user
-    from tests.fake_rest import FakeAdmin, FakeRest
+    from tests.fake_rest import FakeAdmin, FakeRest, publish_issue_rpc
 
     test_settings.SUPABASE_PUBLISHABLE_KEY = "sb_" + "publishable_fake_key"
     application = create_app(test_settings)
@@ -225,6 +225,9 @@ async def wired(test_settings, mock_http_client, fake_db, token_builder):
     application.dependency_overrides[get_settings] = lambda: test_settings
     application.dependency_overrides[get_supabase_admin] = lambda: fake_admin
     application.dependency_overrides[get_admin_rest] = lambda: FakeRest(fake_db)
+    # Public routes read only the published_* views, which the fake gates itself
+    application.dependency_overrides[get_anon_client] = lambda: FakeRest(fake_db)
+    fake_db.rpc_handlers["publish_issue"] = publish_issue_rpc
 
     def _user_client(user=Depends(get_current_user)):
         return FakeRest(fake_db, user_id=user.user_id, token=user.token)

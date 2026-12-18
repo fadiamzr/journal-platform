@@ -188,6 +188,7 @@ class FakeDB:
                         "volume": issues[s["issue_id"]]["volume"],
                         "number": issues[s["issue_id"]]["number"],
                         "year": issues[s["issue_id"]]["year"],
+                        "pdf_path": s.get("published_pdf_path"),
                     }
                     for s in subs
                 ]
@@ -427,3 +428,22 @@ class FakeAdmin:
     async def get_auth_user_email(self, user_id):
         p = self.db.get("user_profiles", user_id)
         return p.get("email") if p else None
+
+
+def publish_issue_rpc(db: FakeDB, uid: str | None, params: dict[str, Any]) -> dict[str, Any]:
+    """Mirror of public.publish_issue(): editor-only, COI, all-or-nothing."""
+    if uid is not None and db.role_of(uid) not in EDITORS:
+        raise HTTPException(status_code=403, detail="forbidden: insufficient permissions")
+    issue = db.get("issues", params["p_issue_id"])
+    if not issue:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    subs = [s for s in db.tables["submissions"] if s.get("issue_id") == issue["id"]]
+    if issue["status"] != "draft" or not subs or any(s["status"] != "accepted" for s in subs):
+        raise HTTPException(status_code=409, detail="invalid status transition")
+    if any(s["author_id"] == uid for s in subs):
+        raise HTTPException(status_code=403, detail="forbidden: insufficient permissions")
+    now = _now()
+    for s in subs:
+        s.update(status="published", published_at=now)
+    issue.update(status="published", published_at=now)
+    return copy.deepcopy(issue)

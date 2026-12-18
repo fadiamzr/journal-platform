@@ -12,8 +12,10 @@ from app.api.routes import (
     editor,
     extraction,
     health,
+    issues,
     me,
     notifications,
+    public,
     reviewer,
     submissions,
     workflow,
@@ -36,6 +38,8 @@ def create_api_router(settings: Settings | None = None) -> APIRouter:
     router.include_router(notifications.router)
     router.include_router(editor.router)
     router.include_router(workflow.router)
+    router.include_router(issues.router)
+    router.include_router(public.router)
 
     # AI extraction endpoints (Phase 5)
     router.include_router(extraction.router)
