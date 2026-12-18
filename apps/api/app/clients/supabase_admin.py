@@ -56,7 +56,10 @@ class SupabaseAdminClient:
         url = f"{self.base_url}/rest/v1/user_profiles"
         params = {
             "id": f"eq.{user_id}",
-            "select": "id,full_name,role,preferred_locale",
+            "select": (
+                "id,full_name,role,preferred_locale,affiliation,orcid,"
+                "notification_preferences,is_active"
+            ),
         }
         headers = {
             "apikey": self.secret_key,

@@ -38,6 +38,7 @@ from app.schemas.editor import (
     NoteOut,
     NoteRequest,
 )
+from app.services.audit import record
 from app.services.journal_settings import load_settings
 from app.services.notify import notify_users
 from app.services.pipeline import parse_ts
@@ -126,6 +127,7 @@ async def desk_reject(
         user_client, sid, "submitted", {"status": "rejected", "decision_note": body.reason.strip()}
     )
     await notify_users(admin_rest, [sub["author_id"]], "decision_made", link=f"/author/{sid}")
+    await record(admin_rest, user.user_id, "submission.desk_rejected", "submission", sid)
     logger.info("Submission %s desk-rejected by %s", sid, user.user_id)
     return {"id": sid, "status": "rejected"}
 
@@ -164,6 +166,8 @@ async def decide(
         return_representation=False,
     )
     await notify_users(admin_rest, [sub["author_id"]], "decision_made", link=f"/author/{sid}")
+    await record(admin_rest, user.user_id, "submission.decision", "submission", sid,
+                 {"decision": body.decision, "round": sub["current_round"]})
     logger.info("Decision %s on %s by %s", body.decision, sid, user.user_id)
     return {"id": sid, "status": body.decision}
 
@@ -248,6 +252,8 @@ async def assign_reviewer(
         },
     )
     row = rows[0]
+    await record(admin_rest, user.user_id, "assignment.invited", "submission", sid,
+                 {"assignment_id": str(row["id"])})
     await notify_users(
         admin_rest, [reviewer_id], "review_invited", link=f"/reviewer/{row['id']}"
     )

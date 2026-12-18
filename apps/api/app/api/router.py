@@ -8,6 +8,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.routes import (
+    admin,
     debug,
     editor,
     extraction,
@@ -40,6 +41,7 @@ def create_api_router(settings: Settings | None = None) -> APIRouter:
     router.include_router(workflow.router)
     router.include_router(issues.router)
     router.include_router(public.router)
+    router.include_router(admin.router)
 
     # AI extraction endpoints (Phase 5)
     router.include_router(extraction.router)

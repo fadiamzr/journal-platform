@@ -34,6 +34,7 @@ from app.schemas.issues import (
     IssueOut,
     ReorderRequest,
 )
+from app.services.audit import record
 from app.services.metadata import ALLOWED_LOCALES
 from app.services.notify import notify_users
 from app.services.publishing import article_out, authors_by_submission
@@ -391,6 +392,8 @@ async def publish_issue(
         )
 
     if newly_published:
+        await record(admin_rest, user.user_id, "issue.published", "issue", iid,
+                     {"articles": len(newly_published)})
         await notify_users(admin_rest, newly_published, "article_published")
     logger.info("Issue %s published by %s", iid, user.user_id)
     return await _issue_out(

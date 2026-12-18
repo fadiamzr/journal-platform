@@ -49,6 +49,8 @@ class Settings(BaseSettings):
 
     # Networking, Uploads & Storage
     CORS_ORIGINS: str = ""
+    # Public URL of the web app, used for invite e-mail links (falls back to first CORS origin)
+    WEB_APP_URL: str = ""
     MAX_UPLOAD_MB: int = 50
     SIGNED_URL_SECONDS: int = 300
 
@@ -100,6 +102,12 @@ class Settings(BaseSettings):
     def jwt_issuer(self) -> str:
         """Derived Supabase Auth JWT issuer URL."""
         return f"{self.SUPABASE_URL.rstrip('/')}/auth/v1"
+
+    @property
+    def web_app_url(self) -> str:
+        """Base URL of the web app for links in auth e-mails."""
+        url = self.WEB_APP_URL.strip() or next(iter(self.cors_origins_list), "")
+        return url.rstrip("/")
 
     @property
     def cors_origins_list(self) -> list[str]:
