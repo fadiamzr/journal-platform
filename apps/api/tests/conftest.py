@@ -191,3 +191,50 @@ async def client(test_settings, mock_http_client):
         transport = httpx.ASGITransport(app=application)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as test_client:
             yield test_client
+
+
+# ---------------------------------------------------------------------------
+# Packages 1-4: app wired to the generic in-memory FakeDB (tests/fake_rest.py)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def fake_db():
+    from tests.fake_rest import FakeDB
+
+    return FakeDB()
+
+
+@pytest.fixture
+async def wired(test_settings, mock_http_client, fake_db, token_builder):
+    """
+    Yields (client, db, admin, auth) where auth(user_id) returns Bearer headers for a
+    user whose role is read from db user_profiles (as the auth hook would).
+    """
+    from fastapi import Depends
+
+    from app.clients.supabase_admin import get_admin_rest, get_supabase_admin
+    from app.clients.supabase_user import get_user_client
+    from app.core.deps import get_current_user
+    from tests.fake_rest import FakeAdmin, FakeRest
+
+    test_settings.SUPABASE_PUBLISHABLE_KEY = "sb_" + "publishable_fake_key"
+    application = create_app(test_settings)
+    application.state.http_client = mock_http_client
+    fake_admin = FakeAdmin(fake_db)
+    application.dependency_overrides[get_settings] = lambda: test_settings
+    application.dependency_overrides[get_supabase_admin] = lambda: fake_admin
+    application.dependency_overrides[get_admin_rest] = lambda: FakeRest(fake_db)
+
+    def _user_client(user=Depends(get_current_user)):
+        return FakeRest(fake_db, user_id=user.user_id, token=user.token)
+
+    application.dependency_overrides[get_user_client] = _user_client
+
+    def auth(user_id: str) -> dict[str, str]:
+        role = fake_db.role_of(user_id)
+        return {"Authorization": f"Bearer {token_builder(sub=user_id, user_role=role)}"}
+
+    transport = httpx.ASGITransport(app=application)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac, fake_db, fake_admin, auth

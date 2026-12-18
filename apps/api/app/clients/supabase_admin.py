@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 from fastapi import Depends, HTTPException, Request, status
 
+from app.clients.supabase_user import SupabaseUserClient
 from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -561,3 +562,50 @@ def get_supabase_admin(
     if client is None:
         raise RuntimeError("Application HTTP client not initialized")
     return SupabaseAdminClient(client=client, settings=settings)
+
+
+class AdminRestClient(SupabaseUserClient):
+    """
+    Generic PostgREST client authenticated with the secret key (bypasses RLS).
+    Same select/insert/update/delete/rpc interface as SupabaseUserClient.
+    Use only after the route has made its authorization decision explicitly.
+    """
+
+    def __init__(self, base_url: str, secret_key: str, http_client: httpx.AsyncClient):
+        super().__init__(
+            base_url=base_url,
+            publishable_key="",
+            access_token="",
+            http_client=http_client,
+        )
+        self._secret_key = secret_key
+
+    def _get_headers(
+        self,
+        extra: dict[str, str] | None = None,
+        prefer: str | None = None,
+    ) -> dict[str, str]:
+        headers = {
+            "apikey": self._secret_key,
+            "Accept": "application/json",
+        }
+        if prefer:
+            headers["Prefer"] = prefer
+        if extra:
+            headers.update(extra)
+        return headers
+
+
+def get_admin_rest(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> AdminRestClient:
+    """Dependency injecting the generic admin PostgREST client."""
+    client = getattr(request.app.state, "http_client", None)
+    if client is None:
+        raise RuntimeError("Application HTTP client not initialized")
+    return AdminRestClient(
+        base_url=settings.SUPABASE_URL,
+        secret_key=settings.SUPABASE_SECRET_KEY.get_secret_value(),
+        http_client=client,
+    )
